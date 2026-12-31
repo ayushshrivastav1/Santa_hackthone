@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { useNeuroEase } from "@/hooks/useNeuroEase";
 import { runCommandPipeline } from "@/lib/agent/pipeline";
 import { MAX_AGENT_INPUT_LENGTH, type PendingBreakdownApproval } from "@/lib/agent/tools";
+import { speakShortReply, stopShortReplySpeech } from "@/lib/voice/client-tts";
 
 type HelpMessage = {
   id: number;
@@ -57,14 +58,12 @@ export function HelpCompanion() {
       setBusy(false);
       setPendingBreakdown(null);
       setMessages([welcomeMessage]);
-      window.speechSynthesis?.cancel();
+      stopShortReplySpeech();
     }
   };
 
   const readAloud = (text: string) => {
-    if (!settings.voiceFeedback || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    void speakShortReply(text, settings.voiceFeedback);
   };
 
   const ask = async (question: string) => {

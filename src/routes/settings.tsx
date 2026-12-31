@@ -271,7 +271,7 @@ function SettingsPage() {
 
           <Panel
             title="Privacy in this browser"
-            description="Your tasks, focus sessions, mood check-ins, settings, and custom commands are saved in this browser only. No live biometric analysis or audio recording runs in this build."
+            description="Tasks, sessions, mood check-ins, settings, and custom commands stay in this browser. When you use push-to-talk voice commands, audio is sent to Gnani for transcription (or your browser vendor during fallback); NeuroEase does not store audio. Hand-sign camera video stays on your device."
           >
             <div className="mb-4 flex items-start gap-3 rounded-xl border border-mint/45 bg-mint/18 p-3">
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-positive" aria-hidden="true" />
