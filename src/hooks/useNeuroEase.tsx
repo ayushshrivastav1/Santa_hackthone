@@ -8,110 +8,60 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { io, type Socket } from "socket.io-client";
 
-export type StressLevel = "low" | "medium" | "high";
+import {
+  clearPersistedState,
+  computeRemainingSeconds,
+  createEmptyPersistedState,
+  deriveMoodEstimate,
+  getDailyStatsForDate,
+  getLast7DaysRhythm,
+  getLocalDateKey,
+  hasAnyRhythmData,
+  loadPersistedState,
+  savePersistedState,
+  STORAGE_VERSION,
+  updateDailyStats,
+  type AccessibilitySettings,
+  type ActivityItem,
+  type CustomCommand,
+  type Effort,
+  type FocusSessionRecord,
+  type FocusTimerState,
+  type LightState,
+  type MoodCheckIn,
+  type NeuroCommand,
+  type NeuroMode,
+  type NeuroTask,
+  type PersistedState,
+  type RhythmDayPoint,
+  type StressLevel,
+} from "@/lib/engines/storage";
+
+export type {
+  AccessibilitySettings,
+  ActivityItem,
+  CustomCommand,
+  Effort,
+  FocusSessionRecord,
+  MoodCheckIn,
+  NeuroCommand,
+  NeuroMode,
+  NeuroTask,
+  RhythmDayPoint,
+  StressLevel,
+};
+
 export type Gesture = "none" | "move" | "click" | "scroll";
-export type NeuroMode = "focus" | "calm";
-export type Effort = "low" | "medium" | "high";
-
-export interface NeuroTask {
-  id: string;
-  title: string;
-  effort: Effort;
-  completed: boolean;
-  priority: number;
-}
-
-export interface ActivityItem {
-  id: string;
-  title: string;
-  detail: string;
-  time: string;
-  kind: "voice" | "gesture" | "mode" | "reminder" | "task";
-}
-
-export interface NeuroCommand {
-  text: string;
-  intent: string;
-  feedback: string;
-  ts: string;
-}
-
-export interface MoodCheckIn {
-  mood: number;
-  note: string;
-  createdAt: string;
-}
-
-export interface CustomCommand {
-  phrase: string;
-  action: string;
-}
-
-export interface AccessibilitySettings {
-  sensitivity: StressLevel;
-  fontSize: "standard" | "large" | "x-large";
-  dyslexiaFont: boolean;
-  highContrast: boolean;
-  reducedMotion: boolean;
-  colorBlindSafe: boolean;
-  voiceFeedback: boolean;
-  adaptiveTiming: boolean;
-  breakReminders: boolean;
-  focusNotifications: boolean;
-  gestureSensitivity: number;
-}
-
-interface LightState {
-  on: boolean;
-  brightness: number;
-}
-
-interface EngineStatePayload {
-  stress?: number;
-  level?: StressLevel;
-  gesture?: Gesture;
-  listening?: boolean;
-  mode?: NeuroMode;
-  tasks?: Array<{
-    id: string;
-    title: string;
-    effort: Effort;
-    completed?: boolean;
-    priority?: number;
-  }>;
-  lights?: Partial<LightState>;
-}
-
-interface CommandPayload {
-  text?: string;
-  intent?: string;
-  feedback?: string;
-  ts?: string | number;
-}
-
-export interface FocusSessionRecord {
-  label: string;
-  time: string;
-  duration: number;
-}
-
-export interface RhythmDayPoint {
-  day: string;
-  focusMinutes: number;
-  calmScore: number;
-  breaks: number;
-}
 
 interface NeuroEaseContextValue {
-  stress: number;
+  stress: number | null;
+  wellnessScore: number | null;
   level: StressLevel;
   gesture: Gesture;
   listening: boolean;
   mode: NeuroMode;
   isCalmMode: boolean;
-  isConnected: boolean;
   tasks: NeuroTask[];
   lights: LightState;
   activities: ActivityItem[];
@@ -132,9 +82,11 @@ interface NeuroEaseContextValue {
   focusRunning: boolean;
   focusSessions: FocusSessionRecord[];
   weeklyRhythm: RhythmDayPoint[];
+  hasRhythmData: boolean;
   setMode: (mode: NeuroMode) => void;
   addTask: (title: string, effort: Effort) => void;
   toggleTask: (id: string) => void;
+  deleteTask: (id: string) => void;
   setBrightness: (brightness: number) => void;
   updateSettings: (next: Partial<AccessibilitySettings>) => void;
   toggleEmergencyStop: () => void;
@@ -152,93 +104,6 @@ interface NeuroEaseContextValue {
   deletePersonalData: () => void;
 }
 
-const SETTINGS_STORAGE_KEY = "neuroease-accessibility-settings";
-const ONBOARDING_STORAGE_KEY = "neuroease-onboarding-complete";
-const CUSTOM_COMMANDS_STORAGE_KEY = "neuroease-custom-commands";
-
-const defaultSettings: AccessibilitySettings = {
-  sensitivity: "medium",
-  fontSize: "standard",
-  dyslexiaFont: false,
-  highContrast: false,
-  reducedMotion: false,
-  colorBlindSafe: false,
-  voiceFeedback: true,
-  adaptiveTiming: true,
-  breakReminders: true,
-  focusNotifications: true,
-  gestureSensitivity: 64,
-};
-
-const initialTasks: NeuroTask[] = [
-  {
-    id: "task-1",
-    title: "Reply to Maya about the project brief",
-    effort: "low",
-    completed: false,
-    priority: 3,
-  },
-  {
-    id: "task-2",
-    title: "Review the updated homepage flow",
-    effort: "medium",
-    completed: false,
-    priority: 5,
-  },
-  {
-    id: "task-3",
-    title: "Prepare notes for the 2:30 check-in",
-    effort: "low",
-    completed: false,
-    priority: 4,
-  },
-  {
-    id: "task-4",
-    title: "Map out next week's milestones",
-    effort: "high",
-    completed: false,
-    priority: 2,
-  },
-];
-
-const initialActivities: ActivityItem[] = [
-  {
-    id: "activity-1",
-    title: "Focus mode started",
-    detail: "Your first session is ready",
-    time: "9:14 AM",
-    kind: "mode",
-  },
-  {
-    id: "activity-2",
-    title: "Voice command",
-    detail: "“Open my task list”",
-    time: "9:08 AM",
-    kind: "voice",
-  },
-  {
-    id: "activity-3",
-    title: "Break reminder",
-    detail: "A moment to stretch and reset",
-    time: "8:52 AM",
-    kind: "reminder",
-  },
-];
-
-const initialFocusSessions: FocusSessionRecord[] = [
-  { label: "Focus session", time: "9:14 AM", duration: 25 },
-  { label: "Focus session", time: "8:38 AM", duration: 25 },
-];
-
-const baselineWeeklyRhythm: RhythmDayPoint[] = [
-  { day: "Thu", focusMinutes: 45, calmScore: 72, breaks: 2 },
-  { day: "Fri", focusMinutes: 60, calmScore: 76, breaks: 3 },
-  { day: "Sat", focusMinutes: 30, calmScore: 84, breaks: 2 },
-  { day: "Sun", focusMinutes: 25, calmScore: 88, breaks: 2 },
-  { day: "Mon", focusMinutes: 55, calmScore: 74, breaks: 3 },
-  { day: "Tue", focusMinutes: 70, calmScore: 79, breaks: 3 },
-];
-
 export function getEffectiveFocusLength(
   focusLength: number,
   adaptiveTiming: boolean,
@@ -255,8 +120,14 @@ export function getStressLevel(stress: number): StressLevel {
   return "low";
 }
 
-export function shouldEnterCalmMode(level: StressLevel, mode: NeuroMode): boolean {
-  return level === "high" || mode === "calm";
+export function shouldEnterCalmMode(
+  level: StressLevel,
+  mode: NeuroMode,
+  dismissed = false,
+): boolean {
+  if (mode === "calm") return true;
+  if (dismissed) return false;
+  return level === "high";
 }
 
 export function sortTasksForEnergy(tasks: NeuroTask[], level: StressLevel): NeuroTask[] {
@@ -273,513 +144,627 @@ function formatTime(date = new Date()): string {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+function createId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}`;
+}
+
 function makeActivity(title: string, detail: string, kind: ActivityItem["kind"]): ActivityItem {
+  const now = new Date();
   return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: createId("act"),
     title,
     detail,
-    time: formatTime(),
+    time: formatTime(now),
     kind,
+    createdAt: now.toISOString(),
   };
-}
-
-function readStoredSettings(): AccessibilitySettings {
-  try {
-    const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    return saved
-      ? { ...defaultSettings, ...(JSON.parse(saved) as Partial<AccessibilitySettings>) }
-      : defaultSettings;
-  } catch {
-    return defaultSettings;
-  }
-}
-
-function readStoredCommands(): CustomCommand[] {
-  try {
-    const saved = localStorage.getItem(CUSTOM_COMMANDS_STORAGE_KEY);
-    return saved ? (JSON.parse(saved) as CustomCommand[]) : [];
-  } catch {
-    return [];
-  }
 }
 
 const NeuroEaseContext = createContext<NeuroEaseContextValue | null>(null);
 
 export function NeuroEaseProvider({ children }: { children: ReactNode }) {
-  const [stress, setStress] = useState(34);
-  const [level, setLevel] = useState<StressLevel>("low");
-  const [gesture, setGesture] = useState<Gesture>("none");
-  const [listening, setListening] = useState(true);
-  const [mode, setModeState] = useState<NeuroMode>("focus");
-  const [isConnected, setIsConnected] = useState(false);
-  const [tasks, setTasks] = useState<NeuroTask[]>(initialTasks);
-  const [lights, setLights] = useState<LightState>({ on: true, brightness: 72 });
-  const [activities, setActivities] = useState<ActivityItem[]>(initialActivities);
-  const [lastCommand, setLastCommand] = useState<NeuroCommand>({
-    text: "Open my task list",
-    intent: "show_tasks",
-    feedback: "Your task list is ready.",
-    ts: "9:08 AM",
-  });
-  const [focusMinutes, setFocusMinutes] = useState(68);
-  const [breaksTaken, setBreaksTaken] = useState(2);
-  const [commandsUsed, setCommandsUsed] = useState(12);
-  const [emergencyStop, setEmergencyStop] = useState(false);
-  const [settings, setSettings] = useState(defaultSettings);
-  const [customCommands, setCustomCommands] = useState<CustomCommand[]>([]);
-  const [moodCheckIns, setMoodCheckIns] = useState<MoodCheckIn[]>([]);
-  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [state, setState] = useState<PersistedState>(() => createEmptyPersistedState());
   const [hydrated, setHydrated] = useState(false);
-  const [focusLength, setFocusLengthState] = useState(25);
-  const [breakLength, setBreakLengthState] = useState(5);
-  const [focusPhase, setFocusPhase] = useState<"focus" | "break">("focus");
-  const [focusSecondsRemaining, setFocusSecondsRemaining] = useState(25 * 60);
-  const [focusRunning, setFocusRunning] = useState(false);
-  const [focusSessions, setFocusSessions] = useState<FocusSessionRecord[]>(initialFocusSessions);
-  const socketRef = useRef<Socket | null>(null);
-  const modePreferenceRef = useRef<NeuroMode>("focus");
+  const [emergencyStop, setEmergencyStop] = useState(false);
+  const [todayKey, setTodayKey] = useState(() => getLocalDateKey());
+  const completingRef = useRef(false);
+
+  // Hydrate persisted client-side state after mount (never read localStorage during SSR).
+  useEffect(() => {
+    const loaded = loadPersistedState();
+    const nowMs = Date.now();
+    let timer = loaded.focusTimer;
+
+    if (timer.running && timer.endAtMs !== null) {
+      const remaining = computeRemainingSeconds(timer.endAtMs, nowMs);
+      timer = { ...timer, secondsRemaining: remaining };
+    }
+
+    setState({ ...loaded, focusTimer: timer });
+    setTodayKey(getLocalDateKey(new Date(nowMs)));
+    setHydrated(true);
+  }, []);
+
+  // Persist every change once hydrated.
+  useEffect(() => {
+    if (!hydrated) return;
+    savePersistedState({ ...state, version: STORAGE_VERSION });
+  }, [hydrated, state]);
+
+  const { stress, level, wellnessScore } = useMemo(
+    () => deriveMoodEstimate(state.moodCheckIns),
+    [state.moodCheckIns],
+  );
 
   const effectiveFocusLength = useMemo(
-    () => getEffectiveFocusLength(focusLength, settings.adaptiveTiming, level),
-    [focusLength, level, settings.adaptiveTiming],
+    () =>
+      getEffectiveFocusLength(state.focusTimer.focusLength, state.settings.adaptiveTiming, level),
+    [level, state.focusTimer.focusLength, state.settings.adaptiveTiming],
   );
   const prevEffectiveLengthRef = useRef(effectiveFocusLength);
 
   useEffect(() => {
-    setSettings(readStoredSettings());
-    setCustomCommands(readStoredCommands());
-    setOnboardingComplete(localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true");
-    setHydrated(true);
-  }, []);
+    if (!hydrated) return;
+    if (prevEffectiveLengthRef.current === effectiveFocusLength) return;
+    prevEffectiveLengthRef.current = effectiveFocusLength;
+    setState((current) => {
+      if (current.focusTimer.running || current.focusTimer.phase !== "focus") return current;
+      return {
+        ...current,
+        focusTimer: {
+          ...current.focusTimer,
+          secondsRemaining: effectiveFocusLength * 60,
+          endAtMs: null,
+        },
+      };
+    });
+  }, [effectiveFocusLength, hydrated]);
 
-  useEffect(() => {
-    let socket: Socket | null = null;
-    try {
-      socket = io("http://localhost:5000", { timeout: 1800, reconnectionDelayMax: 3500 });
-      socketRef.current = socket;
-      socket.on("connect", () => setIsConnected(true));
-      socket.on("disconnect", () => setIsConnected(false));
-      socket.on("connect_error", () => setIsConnected(false));
-      socket.on("state", (payload: EngineStatePayload) => {
-        if (typeof payload.stress === "number") {
-          const nextStress = Math.max(0, Math.min(100, payload.stress));
-          const nextLevel = payload.level ?? getStressLevel(nextStress);
-          setStress(nextStress);
-          setLevel(nextLevel);
-          setLights((current) => ({
-            on: payload.lights?.on ?? current.on,
-            brightness: payload.lights?.brightness ?? current.brightness,
-          }));
-        }
-        if (payload.level) setLevel(payload.level);
-        if (payload.gesture) setGesture(payload.gesture);
-        if (typeof payload.listening === "boolean") setListening(payload.listening);
-        if (payload.mode) {
-          setModeState(payload.mode);
-          modePreferenceRef.current = payload.mode;
-        }
-        if (payload.tasks) {
-          setTasks(
-            payload.tasks.map((task, index) => ({
-              id: task.id,
-              title: task.title,
-              effort: task.effort,
-              completed: task.completed ?? false,
-              priority: task.priority ?? payload.tasks!.length - index,
-            })),
-          );
-        }
-        if (payload.lights && typeof payload.stress !== "number") {
-          setLights((current) => ({ ...current, ...payload.lights }));
-        }
-      });
-      socket.on("command", (payload: CommandPayload) => {
-        const command = {
-          text: payload.text ?? "Voice command received",
-          intent: payload.intent ?? "unknown",
-          feedback: payload.feedback ?? "Done.",
-          ts:
-            typeof payload.ts === "number"
-              ? formatTime(new Date(payload.ts))
-              : (payload.ts ?? formatTime()),
-        };
-        setLastCommand(command);
-        setCommandsUsed((count) => count + 1);
-        setActivities((items) =>
-          [
-            makeActivity("Voice command", `“${command.text}” · ${command.feedback}`, "voice"),
-            ...items,
-          ].slice(0, 8),
-        );
-      });
-      socket.on("reminder", (payload: { feedback?: string }) => {
-        const detail = payload.feedback ?? "A gentle reminder is ready.";
-        setActivities((items) =>
-          [makeActivity("Break reminder", detail, "reminder"), ...items].slice(0, 8),
-        );
-      });
-    } catch {
-      setIsConnected(false);
+  // Complete the active focus or break phase cleanly (idempotent per phase transition).
+  const completeCurrentPhase = useCallback((current: PersistedState): PersistedState => {
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    const timer = current.focusTimer;
+    const effectiveDuration = getEffectiveFocusLength(
+      timer.focusLength,
+      current.settings.adaptiveTiming,
+      deriveMoodEstimate(current.moodCheckIns).level,
+    );
+
+    if (timer.phase === "focus") {
+      const session: FocusSessionRecord = {
+        id: createId("session"),
+        label: "Focus session",
+        time: formatTime(now),
+        duration: effectiveDuration,
+        completedAt: now.toISOString(),
+      };
+      return {
+        ...current,
+        focusSessions: [session, ...current.focusSessions].slice(0, 25),
+        dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+          ...entry,
+          focusMinutes: entry.focusMinutes + effectiveDuration,
+        })),
+        activities: [
+          makeActivity("Focus completed", `${effectiveDuration} min session finished`, "mode"),
+          ...current.activities,
+        ].slice(0, 20),
+        focusTimer: {
+          ...timer,
+          phase: "break",
+          running: false,
+          endAtMs: null,
+          secondsRemaining: timer.breakLength * 60,
+          breakCounted: false,
+        },
+      };
     }
 
-    const demoTimer = window.setInterval(() => {
-      if (socketRef.current?.connected) return;
-      const gestureOptions: Gesture[] = ["none", "move", "click", "scroll"];
-      const shouldSpike = Math.random() < 0.035;
-      setStress((currentStress) => {
-        const drift = Math.round(Math.random() * 6) - 3;
-        const nextStress = shouldSpike
-          ? Math.max(currentStress, 74 + Math.round(Math.random() * 12))
-          : Math.max(20, Math.min(85, currentStress + (currentStress >= 70 ? -8 : drift)));
-        const nextLevel = getStressLevel(nextStress);
-        setLevel(nextLevel);
-        if (nextLevel === "high") {
-          setModeState("calm");
-          setLights((current) => ({ ...current, brightness: Math.min(current.brightness, 42) }));
-        } else {
-          setLights((current) => ({ ...current, brightness: nextLevel === "medium" ? 58 : 74 }));
-          if (modePreferenceRef.current === "focus") setModeState("focus");
+    // Count the break here only if it was not already counted when the user clicked "Take a break".
+    const nextDailyStats = timer.breakCounted
+      ? current.dailyStats
+      : updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+          ...entry,
+          breaks: entry.breaks + 1,
+        }));
+
+    return {
+      ...current,
+      dailyStats: nextDailyStats,
+      activities: [
+        makeActivity("Break completed", "Ready for your next focus block", "reminder"),
+        ...current.activities,
+      ].slice(0, 20),
+      focusTimer: {
+        ...timer,
+        phase: "focus",
+        running: false,
+        endAtMs: null,
+        secondsRemaining: effectiveDuration * 60,
+        breakCounted: false,
+      },
+    };
+  }, []);
+
+  // Drift-free timer loop synced against wall-clock endAtMs (including background tab wakeups).
+  useEffect(() => {
+    if (!state.focusTimer.running || state.focusTimer.endAtMs === null) return;
+    completingRef.current = false;
+
+    const syncRemaining = () => {
+      const dateNow = new Date();
+      const nextKey = getLocalDateKey(dateNow);
+      setTodayKey((prev) => (prev === nextKey ? prev : nextKey));
+
+      setState((current) => {
+        const timer = current.focusTimer;
+        if (!timer.running || timer.endAtMs === null) return current;
+        const remaining = computeRemainingSeconds(timer.endAtMs, dateNow.getTime());
+        if (remaining <= 0) {
+          if (completingRef.current) return current;
+          completingRef.current = true;
+          return completeCurrentPhase(current);
         }
-        return nextStress;
+        if (remaining === timer.secondsRemaining) return current;
+        return {
+          ...current,
+          focusTimer: {
+            ...timer,
+            secondsRemaining: remaining,
+          },
+        };
       });
-      setGesture(gestureOptions[Math.floor(Math.random() * gestureOptions.length)] ?? "none");
-      setListening(!emergencyStop);
-      if (Math.random() < 0.055) {
-        const sample = [
-          {
-            text: "Take a short break",
-            intent: "break",
-            feedback: "A five-minute reset is ready.",
-          },
-          { text: "Start focus mode", intent: "set_mode", feedback: "Focus mode is on." },
-          {
-            text: "I feel stressed",
-            intent: "calm",
-            feedback: "Let's make a little room to breathe.",
-          },
-        ][Math.floor(Math.random() * 3)];
-        if (sample) {
-          setLastCommand({ ...sample, ts: formatTime() });
-          setCommandsUsed((count) => count + 1);
-          setActivities((items) =>
-            [
-              makeActivity("Voice command", `“${sample.text}” · ${sample.feedback}`, "voice"),
-              ...items,
-            ].slice(0, 8),
-          );
-        }
-      }
-    }, 4200);
+    };
+
+    syncRemaining();
+    const intervalId = window.setInterval(syncRemaining, 500);
+    const onVisibilityOrFocus = () => syncRemaining();
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+    window.addEventListener("focus", onVisibilityOrFocus);
 
     return () => {
-      window.clearInterval(demoTimer);
-      socket?.disconnect();
-      socketRef.current = null;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+      window.removeEventListener("focus", onVisibilityOrFocus);
     };
-  }, [emergencyStop]);
+  }, [completeCurrentPhase, state.focusTimer.endAtMs, state.focusTimer.running]);
 
   const setMode = useCallback((nextMode: NeuroMode) => {
-    modePreferenceRef.current = nextMode;
-    setModeState(nextMode);
-    socketRef.current?.emit("set_mode", { mode: nextMode });
-    setActivities((items) =>
-      [
+    setState((current) => ({
+      ...current,
+      mode: nextMode,
+      calmDismissed: nextMode === "focus",
+      activities: [
         makeActivity(
           nextMode === "calm" ? "Calm mode started" : "Focus mode resumed",
           nextMode === "calm" ? "A quieter workspace is ready" : "Your full workspace is back",
           "mode",
         ),
-        ...items,
-      ].slice(0, 8),
-    );
+        ...current.activities,
+      ].slice(0, 20),
+    }));
   }, []);
 
   const addTask = useCallback((title: string, effort: Effort) => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
-    const task = {
-      id: crypto.randomUUID(),
+    const task: NeuroTask = {
+      id: createId("task"),
       title: trimmedTitle,
       effort,
       completed: false,
       priority: 1,
+      createdAt: new Date().toISOString(),
     };
-    setTasks((items) => [task, ...items]);
-    socketRef.current?.emit("task_add", { title: trimmedTitle, effort });
-    setActivities((items) =>
-      [makeActivity("Task added", trimmedTitle, "task"), ...items].slice(0, 8),
-    );
+    setState((current) => ({
+      ...current,
+      tasks: [task, ...current.tasks],
+      activities: [makeActivity("Task added", trimmedTitle, "task"), ...current.activities].slice(
+        0,
+        20,
+      ),
+    }));
   }, []);
 
   const toggleTask = useCallback((id: string) => {
-    setTasks((items) =>
-      items.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task)),
-    );
-    socketRef.current?.emit("task_done", { id });
+    setState((current) => {
+      const target = current.tasks.find((task) => task.id === id);
+      if (!target) return current;
+      const nextCompleted = !target.completed;
+      return {
+        ...current,
+        tasks: current.tasks.map((task) =>
+          task.id === id ? { ...task, completed: nextCompleted } : task,
+        ),
+        activities: [
+          makeActivity(nextCompleted ? "Task completed" : "Task reopened", target.title, "task"),
+          ...current.activities,
+        ].slice(0, 20),
+      };
+    });
+  }, []);
+
+  const deleteTask = useCallback((id: string) => {
+    setState((current) => {
+      const target = current.tasks.find((task) => task.id === id);
+      if (!target) return current;
+      return {
+        ...current,
+        tasks: current.tasks.filter((task) => task.id !== id),
+        activities: [
+          makeActivity("Task removed", target.title, "task"),
+          ...current.activities,
+        ].slice(0, 20),
+      };
+    });
   }, []);
 
   const setBrightness = useCallback((brightness: number) => {
     const clamped = Math.max(0, Math.min(100, brightness));
-    setLights((current) => ({ ...current, on: clamped > 0, brightness: clamped }));
-    socketRef.current?.emit("settings", { lights: { on: clamped > 0, brightness: clamped } });
+    setState((current) => ({
+      ...current,
+      lights: { on: clamped > 0, brightness: clamped },
+    }));
   }, []);
 
   const updateSettings = useCallback((next: Partial<AccessibilitySettings>) => {
-    setSettings((current) => {
-      const updated = { ...current, ...next };
-      try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // Continue in memory when browser storage is unavailable.
-      }
-      return updated;
-    });
-    socketRef.current?.emit("settings", next);
+    setState((current) => ({
+      ...current,
+      settings: { ...current.settings, ...next },
+    }));
   }, []);
 
   const toggleEmergencyStop = useCallback(() => {
     setEmergencyStop((enabled) => {
       const next = !enabled;
-      socketRef.current?.emit("estop", { enabled: next });
-      setListening(!next);
-      setActivities((items) =>
-        [
+      setState((current) => ({
+        ...current,
+        activities: [
           makeActivity(
             next ? "Emergency stop enabled" : "Controls restored",
-            next
-              ? "Voice and gesture controls are paused"
-              : "Voice and gesture controls are active",
+            next ? "Hands-free controls are paused" : "Hands-free controls are available",
             "mode",
           ),
-          ...items,
-        ].slice(0, 8),
-      );
+          ...current.activities,
+        ].slice(0, 20),
+      }));
       return next;
     });
   }, []);
 
-  const simulateCommand = useCallback(
-    (text: string) => {
-      const cleaned = text.trim();
-      if (!cleaned) return;
-      socketRef.current?.emit("simulate_command", { text: cleaned });
-      const lower = cleaned.toLowerCase();
-      let feedback = "I heard you. Your command is ready for the engine.";
+  const recordBreak = useCallback(() => {
+    const dateKey = getLocalDateKey();
+    setState((current) => ({
+      ...current,
+      dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+        ...entry,
+        breaks: entry.breaks + 1,
+      })),
+    }));
+  }, []);
+
+  const recordFocusMinutes = useCallback((minutes: number) => {
+    const amount = Math.max(0, Math.round(minutes));
+    if (amount === 0) return;
+    const dateKey = getLocalDateKey();
+    setState((current) => ({
+      ...current,
+      dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+        ...entry,
+        focusMinutes: entry.focusMinutes + amount,
+      })),
+    }));
+  }, []);
+
+  const startBreakNow = useCallback(() => {
+    const dateKey = getLocalDateKey();
+    setState((current) => {
+      const alreadyOnCountedBreak =
+        current.focusTimer.phase === "break" && current.focusTimer.breakCounted;
+      const nextDailyStats = alreadyOnCountedBreak
+        ? current.dailyStats
+        : updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+            ...entry,
+            breaks: entry.breaks + 1,
+          }));
+      return {
+        ...current,
+        dailyStats: nextDailyStats,
+        activities: alreadyOnCountedBreak
+          ? current.activities
+          : [
+              makeActivity(
+                "Break started",
+                `${current.focusTimer.breakLength} min reset ready`,
+                "reminder",
+              ),
+              ...current.activities,
+            ].slice(0, 20),
+        focusTimer: {
+          ...current.focusTimer,
+          phase: "break",
+          running: false,
+          endAtMs: null,
+          secondsRemaining: current.focusTimer.breakLength * 60,
+          breakCounted: true,
+        },
+      };
+    });
+  }, []);
+
+  const simulateCommand = useCallback((text: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+    const lower = cleaned.toLowerCase();
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+
+    setState((current) => {
+      let feedback = "Command logged locally. Full agent parsing arrives in Phase 3.";
       let intent = "custom";
+      let nextMode = current.mode;
+      let nextCalmDismissed = current.calmDismissed;
+      let nextDailyStats = updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+        ...entry,
+        commandsUsed: entry.commandsUsed + 1,
+      }));
+      let nextTimer: FocusTimerState = current.focusTimer;
+
       if (lower.includes("stress") || lower.includes("calm")) {
-        feedback = "Let's make a little room to breathe.";
+        feedback = "Opening Calm Mode.";
         intent = "calm";
-        setMode("calm");
+        nextMode = "calm";
+        nextCalmDismissed = false;
       } else if (lower.includes("focus")) {
-        feedback = "Focus mode is on.";
+        feedback = "Switching to Focus Mode.";
         intent = "set_mode";
-        setMode("focus");
+        nextMode = "focus";
+        nextCalmDismissed = true;
       } else if (lower.includes("break")) {
-        feedback = "A five-minute reset is ready.";
+        feedback = `A ${current.focusTimer.breakLength}-minute break is ready.`;
         intent = "break";
-        setBreaksTaken((count) => count + 1);
+        const alreadyCounted =
+          current.focusTimer.phase === "break" && current.focusTimer.breakCounted;
+        if (!alreadyCounted) {
+          nextDailyStats = updateDailyStats(nextDailyStats, dateKey, (entry) => ({
+            ...entry,
+            breaks: entry.breaks + 1,
+          }));
+        }
+        nextTimer = {
+          ...current.focusTimer,
+          phase: "break",
+          running: false,
+          endAtMs: null,
+          secondsRemaining: current.focusTimer.breakLength * 60,
+          breakCounted: true,
+        };
       }
-      const command = { text: cleaned, intent, feedback, ts: formatTime() };
-      setLastCommand(command);
-      setCommandsUsed((count) => count + 1);
-      setActivities((items) =>
-        [makeActivity("Voice command", `“${cleaned}” · ${feedback}`, "voice"), ...items].slice(
-          0,
-          8,
-        ),
-      );
-    },
-    [setMode],
-  );
+
+      const command: NeuroCommand = {
+        text: cleaned,
+        intent,
+        feedback,
+        ts: formatTime(now),
+      };
+
+      return {
+        ...current,
+        mode: nextMode,
+        calmDismissed: nextCalmDismissed,
+        dailyStats: nextDailyStats,
+        focusTimer: nextTimer,
+        lastCommand: command,
+        activities: [
+          makeActivity("Command", `“${cleaned}” · ${feedback}`, "voice"),
+          ...current.activities,
+        ].slice(0, 20),
+      };
+    });
+  }, []);
 
   const addCustomCommand = useCallback((command: CustomCommand) => {
-    setCustomCommands((items) => {
-      const updated = [command, ...items];
-      try {
-        localStorage.setItem(CUSTOM_COMMANDS_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // Keep the command for this session when storage is unavailable.
-      }
-      return updated;
-    });
-    socketRef.current?.emit("settings", { customCommands: [command] });
+    setState((current) => ({
+      ...current,
+      customCommands: [command, ...current.customCommands],
+    }));
   }, []);
 
   const addMoodCheckIn = useCallback((mood: number, note: string) => {
-    const checkIn = { mood, note: note.trim(), createdAt: new Date().toISOString() };
-    setMoodCheckIns((items) => [checkIn, ...items]);
-    setActivities((items) =>
-      [
-        makeActivity("Mood check-in", `You logged a ${mood}/5 check-in`, "reminder"),
-        ...items,
-      ].slice(0, 8),
-    );
+    const clampedMood = Math.max(1, Math.min(5, Math.round(mood)));
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    const checkIn: MoodCheckIn = {
+      mood: clampedMood,
+      note: note.trim(),
+      createdAt: now.toISOString(),
+    };
+    setState((current) => ({
+      ...current,
+      moodCheckIns: [checkIn, ...current.moodCheckIns].slice(0, 100),
+      calmDismissed: clampedMood <= 2 ? false : current.calmDismissed,
+      dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+        ...entry,
+        moodSum: entry.moodSum + clampedMood,
+        moodCount: entry.moodCount + 1,
+      })),
+      activities: [
+        makeActivity("Mood check-in", `You logged a ${clampedMood}/5 check-in`, "reminder"),
+        ...current.activities,
+      ].slice(0, 20),
+    }));
   }, []);
 
-  const recordBreak = useCallback(() => setBreaksTaken((count) => count + 1), []);
-  const recordFocusMinutes = useCallback(
-    (minutes: number) => setFocusMinutes((count) => count + Math.max(0, minutes)),
-    [],
-  );
-
-  useEffect(() => {
-    if (prevEffectiveLengthRef.current === effectiveFocusLength) return;
-    prevEffectiveLengthRef.current = effectiveFocusLength;
-    if (!focusRunning && focusPhase === "focus") {
-      setFocusSecondsRemaining(effectiveFocusLength * 60);
-    }
-  }, [effectiveFocusLength, focusPhase, focusRunning]);
-
-  useEffect(() => {
-    if (!focusRunning) return;
-    const timer = window.setInterval(() => {
-      setFocusSecondsRemaining((seconds) => Math.max(0, seconds - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [focusRunning]);
-
-  useEffect(() => {
-    if (!focusRunning || focusSecondsRemaining !== 0) return;
-    setFocusRunning(false);
-    if (focusPhase === "focus") {
-      recordFocusMinutes(effectiveFocusLength);
-      setFocusSessions((items) =>
-        [
-          { label: "Focus session", time: formatTime(), duration: effectiveFocusLength },
-          ...items,
-        ].slice(0, 5),
+  const setFocusLength = useCallback((minutes: number) => {
+    const clamped = Math.min(60, Math.max(10, Math.round(minutes || 10)));
+    setState((current) => {
+      const currentLevel = deriveMoodEstimate(current.moodCheckIns).level;
+      const nextEffective = getEffectiveFocusLength(
+        clamped,
+        current.settings.adaptiveTiming,
+        currentLevel,
       );
-      setFocusPhase("break");
-      setFocusSecondsRemaining(breakLength * 60);
-    } else {
-      recordBreak();
-      setFocusPhase("focus");
-      setFocusSecondsRemaining(effectiveFocusLength * 60);
-    }
-  }, [
-    breakLength,
-    effectiveFocusLength,
-    focusPhase,
-    focusRunning,
-    focusSecondsRemaining,
-    recordBreak,
-    recordFocusMinutes,
-  ]);
+      const shouldUpdateRemaining =
+        !current.focusTimer.running && current.focusTimer.phase === "focus";
+      return {
+        ...current,
+        focusTimer: {
+          ...current.focusTimer,
+          focusLength: clamped,
+          secondsRemaining: shouldUpdateRemaining
+            ? nextEffective * 60
+            : current.focusTimer.secondsRemaining,
+        },
+      };
+    });
+  }, []);
 
-  const setFocusLength = useCallback(
-    (minutes: number) => {
-      const clamped = Math.min(60, Math.max(10, minutes || 10));
-      setFocusLengthState(clamped);
-      if (!focusRunning && focusPhase === "focus") {
-        const nextEffective = getEffectiveFocusLength(clamped, settings.adaptiveTiming, level);
-        setFocusSecondsRemaining(nextEffective * 60);
-      }
-    },
-    [focusPhase, focusRunning, level, settings.adaptiveTiming],
-  );
-
-  const setBreakLength = useCallback(
-    (minutes: number) => {
-      const clamped = Math.min(20, Math.max(1, minutes || 1));
-      setBreakLengthState(clamped);
-      if (!focusRunning && focusPhase === "break") {
-        setFocusSecondsRemaining(clamped * 60);
-      }
-    },
-    [focusPhase, focusRunning],
-  );
+  const setBreakLength = useCallback((minutes: number) => {
+    const clamped = Math.min(20, Math.max(1, Math.round(minutes || 1)));
+    setState((current) => {
+      const shouldUpdateRemaining =
+        !current.focusTimer.running && current.focusTimer.phase === "break";
+      return {
+        ...current,
+        focusTimer: {
+          ...current.focusTimer,
+          breakLength: clamped,
+          secondsRemaining: shouldUpdateRemaining
+            ? clamped * 60
+            : current.focusTimer.secondsRemaining,
+        },
+      };
+    });
+  }, []);
 
   const toggleFocusRunning = useCallback(() => {
-    setFocusRunning((running) => !running);
+    const nowMs = Date.now();
+    setState((current) => {
+      const timer = current.focusTimer;
+      if (timer.running) {
+        const remaining =
+          timer.endAtMs !== null
+            ? computeRemainingSeconds(timer.endAtMs, nowMs)
+            : timer.secondsRemaining;
+        return {
+          ...current,
+          focusTimer: {
+            ...timer,
+            running: false,
+            endAtMs: null,
+            secondsRemaining: remaining,
+          },
+        };
+      }
+      const nextSeconds =
+        timer.secondsRemaining > 0
+          ? timer.secondsRemaining
+          : timer.phase === "focus"
+            ? getEffectiveFocusLength(
+                timer.focusLength,
+                current.settings.adaptiveTiming,
+                deriveMoodEstimate(current.moodCheckIns).level,
+              ) * 60
+            : timer.breakLength * 60;
+      return {
+        ...current,
+        focusTimer: {
+          ...timer,
+          running: true,
+          secondsRemaining: nextSeconds,
+          endAtMs: nowMs + nextSeconds * 1000,
+        },
+      };
+    });
   }, []);
 
   const resetFocusTimer = useCallback(() => {
-    setFocusRunning(false);
-    setFocusPhase("focus");
-    setFocusSecondsRemaining(effectiveFocusLength * 60);
-  }, [effectiveFocusLength]);
-
-  const startBreakNow = useCallback(() => {
-    setFocusRunning(false);
-    setFocusPhase("break");
-    setFocusSecondsRemaining(breakLength * 60);
-    recordBreak();
-  }, [breakLength, recordBreak]);
-
-  const weeklyRhythm = useMemo<RhythmDayPoint[]>(() => {
-    const calmToday = Math.max(25, Math.min(96, 100 - Math.round(stress * 0.55)));
-    return [
-      ...baselineWeeklyRhythm,
-      { day: "Today", focusMinutes, calmScore: calmToday, breaks: breaksTaken },
-    ];
-  }, [breaksTaken, focusMinutes, stress]);
-
-  const completeOnboarding = useCallback(
-    (sensitivity: StressLevel) => {
-      updateSettings({ sensitivity });
-      setOnboardingComplete(true);
-      try {
-        localStorage.setItem(ONBOARDING_STORAGE_KEY, "true");
-      } catch {
-        // The onboarding stays dismissed for the current app session.
-      }
-    },
-    [updateSettings],
-  );
-
-  const deletePersonalData = useCallback(() => {
-    setMoodCheckIns([]);
-    setCustomCommands([]);
-    setActivities([]);
-    setLastCommand({
-      text: "No command yet",
-      intent: "",
-      feedback: "Your activity has been cleared.",
-      ts: "—",
+    setState((current) => {
+      const currentLevel = deriveMoodEstimate(current.moodCheckIns).level;
+      const nextEffective = getEffectiveFocusLength(
+        current.focusTimer.focusLength,
+        current.settings.adaptiveTiming,
+        currentLevel,
+      );
+      return {
+        ...current,
+        focusTimer: {
+          ...current.focusTimer,
+          running: false,
+          endAtMs: null,
+          phase: "focus",
+          secondsRemaining: nextEffective * 60,
+          breakCounted: false,
+        },
+      };
     });
-    setCommandsUsed(0);
-    setFocusMinutes(0);
-    setBreaksTaken(0);
-    try {
-      localStorage.removeItem(CUSTOM_COMMANDS_STORAGE_KEY);
-    } catch {
-      // The in-memory copy is cleared even when storage cannot be reached.
-    }
   }, []);
 
-  const isCalmMode = shouldEnterCalmMode(level, mode);
+  const completeOnboarding = useCallback((sensitivity: StressLevel) => {
+    setState((current) => ({
+      ...current,
+      settings: { ...current.settings, sensitivity },
+      onboardingComplete: true,
+    }));
+  }, []);
+
+  const deletePersonalData = useCallback(() => {
+    clearPersistedState();
+    setEmergencyStop(false);
+    setState(createEmptyPersistedState());
+  }, []);
+
+  const todayStats = useMemo(
+    () => getDailyStatsForDate(state.dailyStats, todayKey),
+    [state.dailyStats, todayKey],
+  );
+
+  const weeklyRhythm = useMemo<RhythmDayPoint[]>(
+    () => getLast7DaysRhythm(state.dailyStats),
+    [state.dailyStats],
+  );
+
+  const hasRhythmData = useMemo(() => hasAnyRhythmData(weeklyRhythm), [weeklyRhythm]);
+  const isCalmMode = shouldEnterCalmMode(level, state.mode, state.calmDismissed);
+
   const value = useMemo<NeuroEaseContextValue>(
     () => ({
       stress,
+      wellnessScore,
       level,
-      gesture,
-      listening,
-      mode,
+      gesture: "none",
+      listening: false,
+      mode: state.mode,
       isCalmMode,
-      isConnected,
-      tasks,
-      lights,
-      activities,
-      lastCommand,
-      focusMinutes,
-      breaksTaken,
-      commandsUsed,
+      tasks: state.tasks,
+      lights: state.lights,
+      activities: state.activities,
+      lastCommand: state.lastCommand,
+      focusMinutes: todayStats.focusMinutes,
+      breaksTaken: todayStats.breaks,
+      commandsUsed: todayStats.commandsUsed,
       emergencyStop,
-      settings,
-      customCommands,
-      moodCheckIns,
-      showOnboarding: hydrated && !onboardingComplete,
-      focusLength,
-      breakLength,
+      settings: state.settings,
+      customCommands: state.customCommands,
+      moodCheckIns: state.moodCheckIns,
+      showOnboarding: hydrated && !state.onboardingComplete,
+      focusLength: state.focusTimer.focusLength,
+      breakLength: state.focusTimer.breakLength,
       effectiveFocusLength,
-      focusPhase,
-      focusSecondsRemaining,
-      focusRunning,
-      focusSessions,
+      focusPhase: state.focusTimer.phase,
+      focusSecondsRemaining: state.focusTimer.secondsRemaining,
+      focusRunning: state.focusTimer.running,
+      focusSessions: state.focusSessions,
       weeklyRhythm,
+      hasRhythmData,
       setMode,
       addTask,
       toggleTask,
+      deleteTask,
       setBrightness,
       updateSettings,
       toggleEmergencyStop,
@@ -798,36 +783,20 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
     }),
     [
       stress,
+      wellnessScore,
       level,
-      gesture,
-      listening,
-      mode,
+      state,
       isCalmMode,
-      isConnected,
-      tasks,
-      lights,
-      activities,
-      lastCommand,
-      focusMinutes,
-      breaksTaken,
-      commandsUsed,
+      todayStats,
       emergencyStop,
-      settings,
-      customCommands,
-      moodCheckIns,
       hydrated,
-      onboardingComplete,
-      focusLength,
-      breakLength,
       effectiveFocusLength,
-      focusPhase,
-      focusSecondsRemaining,
-      focusRunning,
-      focusSessions,
       weeklyRhythm,
+      hasRhythmData,
       setMode,
       addTask,
       toggleTask,
+      deleteTask,
       setBrightness,
       updateSettings,
       toggleEmergencyStop,

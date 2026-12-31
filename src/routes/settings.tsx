@@ -270,17 +270,18 @@ function SettingsPage() {
           </Panel>
 
           <Panel
-            title="Privacy in this prototype"
-            description="Current stress readings are simulated demo data. No live biometric analysis or audio recording runs in this build, and saved preferences stay in this browser."
+            title="Privacy in this browser"
+            description="Your tasks, focus sessions, mood check-ins, settings, and custom commands are saved in this browser only. No live biometric analysis or audio recording runs in this build."
           >
             <div className="mb-4 flex items-start gap-3 rounded-xl border border-mint/45 bg-mint/18 p-3">
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-positive" aria-hidden="true" />
               <p className="text-xs leading-5 text-muted-foreground">
-                Your saved preferences, custom commands, and activity stay in this browser.
+                Clearing data removes your tasks, sessions, daily stats, mood check-ins, activity,
+                custom commands, and saved preferences from this browser.
               </p>
             </div>
             <Button variant="outline" className="min-h-11 w-full gap-2" onClick={eraseData}>
-              <Eye className="size-4" aria-hidden="true" /> Clear saved activity and commands
+              <Eye className="size-4" aria-hidden="true" /> Clear all saved data
             </Button>
           </Panel>
         </div>

@@ -55,7 +55,6 @@ export function AppShell() {
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
   const {
     isCalmMode,
-    isConnected,
     mode,
     stress,
     tasks,
@@ -211,12 +210,12 @@ export function AppShell() {
                 <Brain className="size-[18px]" aria-hidden="true" />
               </div>
               <div
-                className={`hidden items-center gap-2 rounded-full px-3 py-2 text-xs font-medium sm:flex ${isConnected ? "bg-positive/12 text-positive" : "bg-sunshine/35 text-primary-foreground"}`}
+                className="hidden items-center gap-2 rounded-full bg-positive/12 px-3 py-2 text-xs font-medium text-positive sm:flex"
                 role="status"
                 aria-live="polite"
               >
                 <span className="connection-dot" aria-hidden="true" />
-                {isConnected ? "Connected to NeuroEase engine" : "Demo data"}
+                Saved locally
               </div>
               <span
                 className={`inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-medium ${mode === "calm" || isCalmMode ? "text-calm" : "text-foreground"}`}
@@ -239,7 +238,9 @@ export function AppShell() {
                 </Link>
               ) : null}
               <span className="sr-only" aria-live="polite">
-                Stress level {level}, {stress} out of 100
+                {stress === null
+                  ? "No check-in yet"
+                  : `Check-in stress estimate ${level}, ${stress} out of 100`}
               </span>
             </div>
 

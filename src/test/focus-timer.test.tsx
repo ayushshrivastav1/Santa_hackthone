@@ -4,15 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NeuroEaseProvider, useNeuroEase } from "@/hooks/useNeuroEase";
 
-vi.mock("socket.io-client", () => ({
-  io: () => ({
-    connected: false,
-    on: vi.fn(),
-    emit: vi.fn(),
-    disconnect: vi.fn(),
-  }),
-}));
-
 function TimerHarness() {
   const { focusSecondsRemaining, focusRunning, toggleFocusRunning, setFocusLength } =
     useNeuroEase();

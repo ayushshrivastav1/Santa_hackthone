@@ -2,19 +2,22 @@
 
 A stress-aware, hands-free productivity assistant MVP built with React, TypeScript, TanStack Start, Tailwind CSS, shadcn/ui, Recharts, and Framer Motion.
 
-## Current status: Phase 0 (Clean & Honest Base)
+## Current status: Phase 1 (Real Local Data & Bug Fixes)
 
-This repository is being cleaned up and rebuilt phase by phase following `ANTIGRAVITY_PLAN.md`.
+This repository is being rebuilt phase by phase following `ANTIGRAVITY_PLAN.md`.
 
-**What works right now (prototype UI):**
+**What works right now:**
 - Welcome page (`/`), Dashboard (`/dashboard`), Focus timer (`/focus`), Wellness tools (`/wellness`), Insights (`/insights`), Hands-Free Controls (`/controls`), and Settings (`/settings`).
+- Versioned `localStorage` persistence (`neuroease-state-v1`) validated with `zod` for tasks (add, complete, delete), focus sessions, daily stats, mood check-ins, activities, custom commands, settings, and timer state.
+- Real last-7-days Insights chart with an empty state when no data has been recorded yet.
+- Drift-free wall-clock focus, wellness, and Calm Mode breathing timers (`% 14` cycle).
+- Exitable Calm Mode that shows only unfinished tasks, and single-counted breaks.
 - Accessibility preferences (typography scale, dyslexia-friendly font, high contrast, reduced motion, hover text-to-speech via browser speech synthesis, language switcher).
-- Navigation shell and responsive layout.
+- **Clear all saved data** removes every saved record and legacy key from `localStorage`.
 
-**What is currently simulated / not implemented yet:**
-- Stress readings, weekly insights data, voice/gesture status, and recent activities on the dashboard are currently **demo/simulated data** (real `localStorage` persistence and removing random demo timers happen in Phase 1).
+**What is not implemented yet:**
 - The desk light card on `/dashboard` is **Simulated** (no MQTT or physical hardware is connected).
-- Live stress/overload scoring, Calm Mode offer/threshold logic, the Gemini-backed Sunbeam agent, Gnani Hinglish voice STT/TTS, and MediaPipe hand signs are **not implemented yet** (Phases 2–5).
+- Multi-signal overload score with offer + snooze (Phase 2), the Gemini-backed Sunbeam agent (Phase 3), Gnani Hinglish voice STT/TTS (Phase 4), and MediaPipe hand signs (Phase 5).
 
 ## Planned MVP loop
 

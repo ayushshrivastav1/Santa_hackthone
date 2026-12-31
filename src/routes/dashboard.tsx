@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sun,
   Target,
+  Trash2,
   Volume2,
 } from "lucide-react";
 
@@ -66,6 +67,7 @@ function getLocalGreeting(now: Date): { eyebrow: string; title: string } {
 function Dashboard() {
   const {
     stress,
+    wellnessScore,
     level,
     tasks,
     activities,
@@ -76,9 +78,9 @@ function Dashboard() {
     focusMinutes,
     breaksTaken,
     commandsUsed,
-    isConnected,
     addTask,
     toggleTask,
+    deleteTask,
     setBrightness,
     setMode,
   } = useNeuroEase();
@@ -115,14 +117,18 @@ function Dashboard() {
 
       <section className="mb-4 grid gap-4 xl:grid-cols-12" aria-label="Today's wellness overview">
         <Panel
-          title="Stress check-in"
-          description="Simulated demo reading (not a real measurement)"
+          title="Check-in snapshot"
+          description={
+            stress === null
+              ? "Log a mood check-in in Wellness to see an estimate."
+              : "Estimate from your latest mood check-in (not a medical measurement)."
+          }
           className="xl:col-span-5"
         >
           <div className="flex flex-col items-center justify-between gap-5 sm:flex-row sm:items-center">
             <StressGauge value={stress} level={level} />
             <div className="flex w-full flex-col gap-5 sm:max-w-[230px]">
-              <WellnessRing score={78} />
+              <WellnessRing score={wellnessScore} />
               <div className="grid grid-cols-2 gap-3 border-t border-border/70 pt-4">
                 <div>
                   <p className="text-2xl font-semibold text-foreground">
@@ -143,7 +149,7 @@ function Dashboard() {
           <MetricTile
             label="Commands used"
             value={commandsUsed}
-            detail="hands-free"
+            detail="today"
             icon={Volume2}
             tone="sky"
           />
@@ -152,15 +158,13 @@ function Dashboard() {
             value={`${focusMinutes}m`}
             detail="today"
             icon={Target}
-            trend="up"
             tone="sunshine"
           />
           <MetricTile
             label="Breaks taken"
             value={breaksTaken}
-            detail="nice pacing"
+            detail="today"
             icon={Clock3}
-            trend="down"
             tone="mint"
           />
           <div className="neuro-card border-sunshine/55 bg-gradient-to-r from-sunshine/22 via-card to-mint/20 p-4 sm:col-span-2 xl:col-span-3">
@@ -175,7 +179,7 @@ function Dashboard() {
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                     A little breathing room
                     <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      {isConnected ? "Live support" : "Demo snapshot"}
+                      Saved locally
                     </span>
                   </p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -278,10 +282,10 @@ function Dashboard() {
               <p className="text-xs text-muted-foreground">Last voice command</p>
             </div>
             <p className="mt-2 truncate text-sm font-semibold text-foreground">
-              “{lastCommand.text}”
+              {lastCommand.text ? `“${lastCommand.text}”` : "No command yet"}
             </p>
             <p className="mt-1 truncate text-xs text-muted-foreground" aria-live="polite">
-              {lastCommand.feedback}
+              {lastCommand.feedback || "Try a command in Controls."}
             </p>
           </div>
         </div>
@@ -365,6 +369,17 @@ function Dashboard() {
                   {index === 0 && level === "high" ? (
                     <span className="sr-only">Suggested first task</span>
                   ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 shrink-0 text-muted-foreground hover:bg-coral/15 hover:text-destructive"
+                    onClick={() => deleteTask(task.id)}
+                    aria-label={`Delete ${task.title}`}
+                    title={`Delete ${task.title}`}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
                 </li>
               ))}
             </ul>

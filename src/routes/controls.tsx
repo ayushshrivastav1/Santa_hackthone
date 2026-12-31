@@ -141,9 +141,11 @@ function ControlsPage() {
               <Volume2 className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">“{lastCommand.text}”</p>
+              <p className="truncate text-sm font-medium">
+                {lastCommand.text ? `“${lastCommand.text}”` : "No command yet"}
+              </p>
               <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">
-                {lastCommand.feedback}
+                {lastCommand.feedback || "Try a phrase below."}
               </p>
             </div>
           </div>

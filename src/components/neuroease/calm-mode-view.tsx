@@ -23,7 +23,7 @@ export function CalmModeView({
   onToggleTask,
   onReturn,
 }: {
-  stress: number;
+  stress: number | null;
   tasks: NeuroTask[];
   reducedMotion: boolean;
   onToggleTask: (id: string) => void;
@@ -34,19 +34,23 @@ export function CalmModeView({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [promptIndex, setPromptIndex] = useState(0);
   const [showGardenVideo, setShowGardenVideo] = useState(true);
-  const phaseIndex = elapsedSeconds % 14 < 4 ? 0 : elapsedSeconds % 14 < 8 ? 1 : 2;
+  const openTasks = tasks.filter((task) => !task.completed);
+  const cycleSeconds = elapsedSeconds % 14;
+  const phaseIndex = cycleSeconds < 4 ? 0 : cycleSeconds < 8 ? 1 : 2;
   const phase = breathPhases[phaseIndex] ?? "Inhale";
   const secondsLeft =
-    phaseIndex === 0
-      ? 4 - (elapsedSeconds % 4)
-      : phaseIndex === 1
-        ? 8 - (elapsedSeconds % 14)
-        : 14 - (elapsedSeconds % 14);
+    phaseIndex === 0 ? 4 - cycleSeconds : phaseIndex === 1 ? 8 - cycleSeconds : 14 - cycleSeconds;
   const cycle = Math.floor(elapsedSeconds / 14) + 1;
 
   useEffect(() => {
-    const timer = window.setInterval(() => setElapsedSeconds((seconds) => seconds + 1), 1000);
-    return () => window.clearInterval(timer);
+    const startedAt = Date.now();
+    const sync = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    const timer = window.setInterval(sync, 250);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
 
   return (
@@ -61,9 +65,11 @@ export function CalmModeView({
         <div className="inline-flex min-h-11 items-center gap-2 rounded-full border border-calm/25 bg-card/80 px-4 py-2 text-sm font-medium text-calm shadow-xs">
           <Leaf className="size-4" aria-hidden="true" />
           <span>Calm mode is on</span>
-          <span className="ml-1 rounded-full bg-sunshine/45 px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
-            Stress {stress}
-          </span>
+          {stress !== null ? (
+            <span className="ml-1 rounded-full bg-sunshine/45 px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+              Check-in est. {stress}
+            </span>
+          ) : null}
         </div>
         <Button
           type="button"
@@ -133,11 +139,12 @@ export function CalmModeView({
               Only what matters next
             </h2>
             <span className="rounded-full bg-card/80 px-2.5 py-0.5 text-xs text-muted-foreground">
-              {Math.min(tasks.length, 3)} tasks
+              {Math.min(openTasks.length, 3)}{" "}
+              {Math.min(openTasks.length, 3) === 1 ? "task" : "tasks"}
             </span>
           </div>
           <div className="space-y-2">
-            {tasks.slice(0, 3).map((task) => (
+            {openTasks.slice(0, 3).map((task) => (
               <label
                 key={task.id}
                 className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-xl border border-border/80 bg-card/75 px-4 py-3 transition-colors hover:bg-card"
@@ -147,16 +154,12 @@ export function CalmModeView({
                   onCheckedChange={() => onToggleTask(task.id)}
                   aria-label={`Mark ${task.title} ${task.completed ? "incomplete" : "complete"}`}
                 />
-                <span
-                  className={`text-sm leading-5 ${task.completed ? "text-muted-foreground line-through" : "text-foreground"}`}
-                >
-                  {task.title}
-                </span>
+                <span className="text-sm leading-5 text-foreground">{task.title}</span>
               </label>
             ))}
-            {tasks.length === 0 ? (
+            {openTasks.length === 0 ? (
               <p className="rounded-xl bg-card/65 p-4 text-sm text-muted-foreground">
-                No tasks waiting right now.
+                No unfinished tasks waiting right now.
               </p>
             ) : null}
           </div>

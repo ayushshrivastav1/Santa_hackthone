@@ -333,13 +333,18 @@ const stressCopy: Record<StressLevel, string> = {
   high: "Take a pause",
 };
 
-export function StressGauge({ value, level }: { value: number; level: StressLevel }) {
-  const dashLength = Math.max(0, Math.min(100, value)) * 2.45;
+export function StressGauge({ value, level }: { value: number | null; level: StressLevel }) {
+  const hasValue = value !== null;
+  const dashLength = hasValue ? Math.max(0, Math.min(100, value)) * 2.45 : 0;
   return (
     <div
       className="flex flex-col items-center justify-center"
       role="img"
-      aria-label={`Stress level ${level}, ${value} out of 100. ${stressCopy[level]}.`}
+      aria-label={
+        hasValue
+          ? `Check-in stress estimate ${level}, ${value} out of 100. ${stressCopy[level]}.`
+          : "No check-in yet"
+      }
     >
       <svg
         viewBox="0 0 200 128"
@@ -353,15 +358,17 @@ export function StressGauge({ value, level }: { value: number; level: StressLeve
           strokeWidth="15"
           strokeLinecap="round"
         />
-        <path
-          d="M20 110 A80 80 0 0 0 180 110"
-          fill="none"
-          className={`stress-stroke-${level}`}
-          strokeWidth="15"
-          strokeLinecap="round"
-          strokeDasharray={`${dashLength} 252`}
-          style={{ transition: "stroke-dasharray 700ms ease" }}
-        />
+        {hasValue ? (
+          <path
+            d="M20 110 A80 80 0 0 0 180 110"
+            fill="none"
+            className={`stress-stroke-${level}`}
+            strokeWidth="15"
+            strokeLinecap="round"
+            strokeDasharray={`${dashLength} 252`}
+            style={{ transition: "stroke-dasharray 700ms ease" }}
+          />
+        ) : null}
         <text
           x="100"
           y="91"
@@ -370,40 +377,47 @@ export function StressGauge({ value, level }: { value: number; level: StressLeve
           fontSize="34"
           fontWeight="600"
         >
-          {value}
+          {hasValue ? value : "—"}
         </text>
         <text x="100" y="111" textAnchor="middle" className="fill-muted-foreground" fontSize="11">
-          out of 100
+          {hasValue ? "out of 100" : "no check-in"}
         </text>
       </svg>
-      <p className={`-mt-1 rounded-full px-3 py-1 text-xs font-semibold stress-badge-${level}`}>
-        {stressCopy[level]}
+      <p
+        className={`-mt-1 rounded-full px-3 py-1 text-xs font-semibold ${hasValue ? `stress-badge-${level}` : "bg-muted text-muted-foreground"}`}
+      >
+        {hasValue ? stressCopy[level] : "Check in to start"}
       </p>
     </div>
   );
 }
 
-export function WellnessRing({ score }: { score: number }) {
+export function WellnessRing({ score }: { score: number | null }) {
+  const hasScore = score !== null;
   return (
     <div className="flex items-center gap-3">
       <div
         className="wellness-ring flex size-[76px] shrink-0 items-center justify-center rounded-full p-[5px]"
         style={
-          { "--progress": `${Math.max(0, Math.min(100, score)) * 3.6}deg` } as React.CSSProperties
+          {
+            "--progress": hasScore ? `${Math.max(0, Math.min(100, score)) * 3.6}deg` : "0deg",
+          } as React.CSSProperties
         }
         role="img"
-        aria-label={`Wellness score ${score} out of 100`}
+        aria-label={hasScore ? `Mood score ${score} out of 100` : "No mood check-in yet"}
       >
         <div className="flex size-full items-center justify-center rounded-full bg-card text-lg font-semibold text-foreground">
-          {score}
+          {hasScore ? score : "—"}
         </div>
       </div>
       <div>
         <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <Sparkles className="size-3.5 text-marigold" aria-hidden="true" />
-          Wellness score
+          Mood score
         </p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">A little more balance today</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          {hasScore ? "From your latest check-in" : "Log a check-in in Wellness"}
+        </p>
       </div>
     </div>
   );

@@ -73,16 +73,25 @@ export function WellnessSessionDialog({
 
   useEffect(() => {
     if (!timerRunning) return;
-    const timer = window.setInterval(() => {
-      setSeconds((value) => {
-        if (value + 1 >= totalDurationSeconds) {
-          setTimerRunning(false);
-          return totalDurationSeconds;
-        }
-        return value + 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
+    const startedAtMs = Date.now() - seconds * 1000;
+    const sync = () => {
+      const elapsed = Math.min(
+        totalDurationSeconds,
+        Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
+      );
+      setSeconds(elapsed);
+      if (elapsed >= totalDurationSeconds) {
+        setTimerRunning(false);
+      }
+    };
+    const timer = window.setInterval(sync, 250);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+    // Intentionally anchor startedAtMs when timerRunning toggles on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerRunning, totalDurationSeconds]);
 
   useEffect(() => {
