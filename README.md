@@ -2,22 +2,22 @@
 
 A stress-aware, hands-free productivity assistant MVP built with React, TypeScript, TanStack Start, Tailwind CSS, shadcn/ui, Recharts, and Framer Motion.
 
-## Current status: Phase 1 (Real Local Data & Bug Fixes)
+## Current status: Phase 2 (Overload Estimate & Calm Mode Offer)
 
 This repository is being rebuilt phase by phase following `ANTIGRAVITY_PLAN.md`.
 
 **What works right now:**
 - Welcome page (`/`), Dashboard (`/dashboard`), Focus timer (`/focus`), Wellness tools (`/wellness`), Insights (`/insights`), Hands-Free Controls (`/controls`), and Settings (`/settings`).
-- Versioned `localStorage` persistence (`neuroease-state-v1`) validated with `zod` for tasks (add, complete, delete), focus sessions, daily stats, mood check-ins, activities, custom commands, settings, and timer state.
+- Versioned `localStorage` persistence (`neuroease-state-v1`) validated with `zod` for tasks (add, complete, delete), focus sessions, daily stats (including abandoned timers), mood check-ins, activities, custom commands, settings, snooze state, last break timestamp, and timer state.
+- Multi-signal overload estimate (`src/lib/engines/overload.ts`) from latest mood check-in, open tasks, abandoned timers today, and time since last break today—with visible reasons and `"Check in to get started"` when empty. Estimate only, never a medical measurement.
+- Above the sensitivity-adjusted threshold (`high: 45`, `medium: 60`, `low: 75`), NeuroEase **offers** Calm Mode with **Not now** (10-minute snooze) instead of forcing it.
+- Calm Mode shows **one unfinished low-effort task** and a **Start 10-minute focus** button alongside the `% 14` breathing guide and garden reset video.
 - Real last-7-days Insights chart with an empty state when no data has been recorded yet.
-- Drift-free wall-clock focus, wellness, and Calm Mode breathing timers (`% 14` cycle).
-- Exitable Calm Mode that shows only unfinished tasks, and single-counted breaks.
-- Accessibility preferences (typography scale, dyslexia-friendly font, high contrast, reduced motion, hover text-to-speech via browser speech synthesis, language switcher).
-- **Clear all saved data** removes every saved record and legacy key from `localStorage`.
+- Drift-free wall-clock focus, wellness, and breathing timers; single-counted breaks; full **Clear all saved data** control; and accessibility preferences.
 
 **What is not implemented yet:**
 - The desk light card on `/dashboard` is **Simulated** (no MQTT or physical hardware is connected).
-- Multi-signal overload score with offer + snooze (Phase 2), the Gemini-backed Sunbeam agent (Phase 3), Gnani Hinglish voice STT/TTS (Phase 4), and MediaPipe hand signs (Phase 5).
+- The Gemini-backed Sunbeam agent (Phase 3), Gnani Hinglish voice STT/TTS (Phase 4), and MediaPipe hand signs (Phase 5).
 
 ## Planned MVP loop
 

@@ -176,7 +176,7 @@ describe("Phase 1 persistence and bug fixes", () => {
     expect(localStorage.getItem(LEGACY_ONBOARDING_KEY)).toBeNull();
   });
 
-  it("allows exiting Calm Mode even when check-in stress is high", () => {
+  it("allows entering and exiting Calm Mode even when check-in stress is high", () => {
     expect(shouldEnterCalmMode("high", "focus", true)).toBe(false);
 
     const root = createRoot(container);
@@ -188,8 +188,9 @@ describe("Phase 1 persistence and bug fixes", () => {
       );
     });
 
+    // Phase 2: high overload offers Calm Mode instead of forcing it silently.
     act(() => click(container, "LowMood"));
-    expect(text(container, "calm")).toBe("true");
+    expect(text(container, "calm")).toBe("false");
 
     act(() => click(container, "ExitCalm"));
     expect(text(container, "calm")).toBe("false");
@@ -280,7 +281,16 @@ describe("Phase 1 persistence and bug fixes", () => {
 
     const todayKey = getLocalDateKey(now);
     const filled = getLast7DaysRhythm(
-      { [todayKey]: { focusMinutes: 25, breaks: 1, commandsUsed: 0, moodSum: 4, moodCount: 1 } },
+      {
+        [todayKey]: {
+          focusMinutes: 25,
+          breaks: 1,
+          commandsUsed: 0,
+          moodSum: 4,
+          moodCount: 1,
+          timersAbandoned: 0,
+        },
+      },
       now,
     );
     expect(hasAnyRhythmData(filled)).toBe(true);

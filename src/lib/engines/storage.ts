@@ -69,6 +69,7 @@ export const DailyStatsEntrySchema = z.object({
   commandsUsed: z.number().int().nonnegative(),
   moodSum: z.number().nonnegative(),
   moodCount: z.number().int().nonnegative(),
+  timersAbandoned: z.number().int().nonnegative().default(0),
 });
 
 export const AccessibilitySettingsSchema = z.object({
@@ -113,6 +114,8 @@ export const PersistedStateSchema = z.object({
   lights: LightStateSchema,
   mode: NeuroModeSchema,
   calmDismissed: z.boolean(),
+  calmSnoozedUntilMs: z.number().nullable().default(null),
+  lastBreakAt: z.string().nullable().default(null),
   lastCommand: NeuroCommandSchema,
   focusTimer: FocusTimerStateSchema,
 });
@@ -173,7 +176,14 @@ export const defaultFocusTimer: FocusTimerState = {
 };
 
 export function createEmptyDailyStatsEntry(): DailyStatsEntry {
-  return { focusMinutes: 0, breaks: 0, commandsUsed: 0, moodSum: 0, moodCount: 0 };
+  return {
+    focusMinutes: 0,
+    breaks: 0,
+    commandsUsed: 0,
+    moodSum: 0,
+    moodCount: 0,
+    timersAbandoned: 0,
+  };
 }
 
 export function createEmptyPersistedState(): PersistedState {
@@ -190,6 +200,8 @@ export function createEmptyPersistedState(): PersistedState {
     lights: { on: true, brightness: 72 },
     mode: "focus",
     calmDismissed: false,
+    calmSnoozedUntilMs: null,
+    lastBreakAt: null,
     lastCommand: { ...emptyCommand },
     focusTimer: { ...defaultFocusTimer },
   };

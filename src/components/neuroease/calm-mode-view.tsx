@@ -5,6 +5,7 @@ import { ArrowRight, Check, Film, Leaf, RotateCcw, Sparkles } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CalmVideoCard } from "@/components/neuroease/shared";
+import { pickCalmTask } from "@/lib/engines/overload";
 import type { NeuroTask } from "@/hooks/useNeuroEase";
 
 const prompts = [
@@ -22,19 +23,21 @@ export function CalmModeView({
   reducedMotion,
   onToggleTask,
   onReturn,
+  onStartShortFocus,
 }: {
   stress: number | null;
   tasks: NeuroTask[];
   reducedMotion: boolean;
   onToggleTask: (id: string) => void;
   onReturn: () => void;
+  onStartShortFocus?: () => void;
 }) {
   const systemPrefersReducedMotion = useReducedMotion();
   const staticMotion = Boolean(reducedMotion || systemPrefersReducedMotion);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [promptIndex, setPromptIndex] = useState(0);
   const [showGardenVideo, setShowGardenVideo] = useState(true);
-  const openTasks = tasks.filter((task) => !task.completed);
+  const nextTask = pickCalmTask(tasks);
   const cycleSeconds = elapsedSeconds % 14;
   const phaseIndex = cycleSeconds < 4 ? 0 : cycleSeconds < 8 ? 1 : 2;
   const phase = breathPhases[phaseIndex] ?? "Inhale";
@@ -67,7 +70,7 @@ export function CalmModeView({
           <span>Calm mode is on</span>
           {stress !== null ? (
             <span className="ml-1 rounded-full bg-sunshine/45 px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
-              Check-in est. {stress}
+              Overload est. {stress}
             </span>
           ) : null}
         </div>
@@ -136,36 +139,59 @@ export function CalmModeView({
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <Sparkles className="size-4 text-marigold" aria-hidden="true" />
-              Only what matters next
+              One small next step
             </h2>
             <span className="rounded-full bg-card/80 px-2.5 py-0.5 text-xs text-muted-foreground">
-              {Math.min(openTasks.length, 3)}{" "}
-              {Math.min(openTasks.length, 3) === 1 ? "task" : "tasks"}
+              {nextTask ? "1 task" : "0 tasks"}
             </span>
           </div>
-          <div className="space-y-2">
-            {openTasks.slice(0, 3).map((task) => (
-              <label
-                key={task.id}
-                className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-xl border border-border/80 bg-card/75 px-4 py-3 transition-colors hover:bg-card"
-              >
+          {nextTask ? (
+            <div className="space-y-3">
+              <label className="flex min-h-[68px] cursor-pointer items-center gap-3 rounded-xl border border-border/80 bg-card/80 px-4 py-3 transition-colors hover:bg-card">
                 <Checkbox
-                  checked={task.completed}
-                  onCheckedChange={() => onToggleTask(task.id)}
-                  aria-label={`Mark ${task.title} ${task.completed ? "incomplete" : "complete"}`}
+                  checked={nextTask.completed}
+                  onCheckedChange={() => onToggleTask(nextTask.id)}
+                  aria-label={`Mark ${nextTask.title} ${nextTask.completed ? "incomplete" : "complete"}`}
                 />
-                <span className="text-sm leading-5 text-foreground">{task.title}</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium leading-5 text-foreground">
+                    {nextTask.title}
+                  </span>
+                  <span className="mt-1 block text-xs capitalize text-muted-foreground">
+                    {nextTask.effort} effort
+                  </span>
+                </div>
               </label>
-            ))}
-            {openTasks.length === 0 ? (
+              {onStartShortFocus ? (
+                <Button
+                  type="button"
+                  className="min-h-11 w-full bg-sunshine font-semibold text-primary-foreground hover:bg-sunshine/90"
+                  onClick={onStartShortFocus}
+                >
+                  Start 10-minute focus <ArrowRight className="size-4" aria-hidden="true" />
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-3">
               <p className="rounded-xl bg-card/65 p-4 text-sm text-muted-foreground">
                 No unfinished tasks waiting right now.
               </p>
-            ) : null}
-          </div>
+              {onStartShortFocus ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full bg-card/80"
+                  onClick={onStartShortFocus}
+                >
+                  Start a 10-minute timer
+                </Button>
+              ) : null}
+            </div>
+          )}
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-card/65 p-3 text-xs leading-5 text-muted-foreground">
             <RotateCcw className="mt-0.5 size-4 shrink-0 text-calm" aria-hidden="true" />
-            Your next steps stay small. You can return to your full workspace whenever you’re ready.
+            Just one low-effort step. Return to your full workspace whenever you’re ready.
           </div>
         </div>
       </div>

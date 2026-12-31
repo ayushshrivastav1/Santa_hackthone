@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
   AudioLines,
@@ -53,8 +53,11 @@ function formatTimerChip(seconds: number) {
 
 export function AppShell() {
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
+  const navigate = useNavigate();
   const {
     isCalmMode,
+    calmOfferVisible,
+    overload,
     mode,
     stress,
     tasks,
@@ -64,6 +67,8 @@ export function AppShell() {
     focusPhase,
     focusSecondsRemaining,
     setMode,
+    snoozeCalmOffer,
+    startShortFocus,
     toggleTask,
   } = useNeuroEase();
   const [collapsed, setCollapsed] = useState(false);
@@ -298,6 +303,47 @@ export function AppShell() {
           className={`flex-1 px-4 py-6 sm:px-6 lg:px-8 ${isCalmMode ? "bg-[linear-gradient(145deg,var(--background),color-mix(in_oklab,var(--color-calm)_10%,var(--background)))]" : "neuro-sunlit-bg"}`}
         >
           <div className="mx-auto w-full max-w-[1500px]">
+            {calmOfferVisible ? (
+              <div
+                role="region"
+                aria-label="Calm Mode suggestion"
+                className="mb-4 flex flex-col justify-between gap-3 rounded-2xl border border-calm/35 bg-sky/20 p-4 shadow-xs sm:flex-row sm:items-center sm:px-5"
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Leaf className="size-4 text-calm" aria-hidden="true" />
+                    Want a calmer view?
+                    {overload.score !== null ? (
+                      <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-foreground">
+                        Est. {overload.score}/100
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {overload.summary}. Estimate only—not a medical measurement.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="min-h-10 bg-sunshine font-semibold text-primary-foreground hover:bg-sunshine/90"
+                    onClick={() => setMode("calm")}
+                  >
+                    Open Calm Mode
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-10 bg-card"
+                    onClick={snoozeCalmOffer}
+                  >
+                    Not now
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             {isCalmMode ? (
               <CalmModeView
                 stress={stress}
@@ -305,6 +351,10 @@ export function AppShell() {
                 reducedMotion={settings.reducedMotion}
                 onToggleTask={toggleTask}
                 onReturn={() => setMode("focus")}
+                onStartShortFocus={() => {
+                  startShortFocus(10);
+                  navigate({ to: "/focus" });
+                }}
               />
             ) : (
               <div key={currentPath} className="animate-in fade-in duration-300">

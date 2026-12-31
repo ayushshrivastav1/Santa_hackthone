@@ -68,6 +68,8 @@ function Dashboard() {
   const {
     stress,
     wellnessScore,
+    overload,
+    timersAbandonedToday,
     level,
     tasks,
     activities,
@@ -117,11 +119,11 @@ function Dashboard() {
 
       <section className="mb-4 grid gap-4 xl:grid-cols-12" aria-label="Today's wellness overview">
         <Panel
-          title="Check-in snapshot"
+          title="Overload estimate"
           description={
-            stress === null
-              ? "Log a mood check-in in Wellness to see an estimate."
-              : "Estimate from your latest mood check-in (not a medical measurement)."
+            overload.hasSignals
+              ? `${overload.summary}. Estimate only—not a medical measurement.`
+              : "Check in to get started. Estimate only—not a medical measurement."
           }
           className="xl:col-span-5"
         >
@@ -139,7 +141,10 @@ function Dashboard() {
                 </div>
                 <div>
                   <p className="text-2xl font-semibold text-foreground">{breaksTaken}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Breaks taken</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Breaks taken
+                    {timersAbandonedToday > 0 ? ` · ${timersAbandonedToday} stopped` : ""}
+                  </p>
                 </div>
               </div>
             </div>

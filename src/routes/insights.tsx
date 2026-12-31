@@ -41,6 +41,7 @@ const rhythmChartConfig = {
 function InsightsPage() {
   const {
     stress,
+    overload,
     level,
     tasks,
     activities,
@@ -156,20 +157,18 @@ function InsightsPage() {
         </Panel>
 
         <Panel
-          title="Current check-in"
-          description="Estimate from your latest mood check-in (not a medical measurement)."
+          title="Overload estimate"
+          description="Estimate from check-in, open tasks, abandoned timers, and break gap—not a medical measurement."
           className="lg:col-span-5"
         >
           <div className="flex flex-col items-center gap-4 py-3 sm:flex-row sm:justify-around">
             <StressGauge value={stress} level={level} />
             <p className="max-w-xs text-center text-sm leading-6 text-muted-foreground sm:text-left">
-              {stress === null
-                ? "Log a mood check-in in Wellness to see your current estimate here."
-                : level === "high"
-                  ? "A pause may help. Calm Mode is ready whenever you want it."
-                  : level === "medium"
-                    ? "Your energy may be shifting. A short break is always an option."
-                    : "Your latest check-in looks steady. Keep choosing a pace that feels right."}
+              {!overload.hasSignals
+                ? "Check in to get started."
+                : overload.score !== null && overload.score >= overload.threshold
+                  ? `${overload.summary}. A calmer view is available whenever you want it.`
+                  : `${overload.summary}.`}
             </p>
           </div>
         </Panel>

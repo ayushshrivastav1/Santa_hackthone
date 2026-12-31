@@ -10,6 +10,13 @@ import {
 } from "react";
 
 import {
+  CALM_SNOOZE_MS,
+  calculateOverload,
+  getMinutesSinceBreakToday,
+  shouldOfferCalmMode,
+  type OverloadResult,
+} from "@/lib/engines/overload";
+import {
   clearPersistedState,
   computeRemainingSeconds,
   createEmptyPersistedState,
@@ -48,6 +55,7 @@ export type {
   NeuroCommand,
   NeuroMode,
   NeuroTask,
+  OverloadResult,
   RhythmDayPoint,
   StressLevel,
 };
@@ -57,6 +65,10 @@ export type Gesture = "none" | "move" | "click" | "scroll";
 interface NeuroEaseContextValue {
   stress: number | null;
   wellnessScore: number | null;
+  overload: OverloadResult;
+  calmOfferVisible: boolean;
+  calmSnoozedUntilMs: number | null;
+  timersAbandonedToday: number;
   level: StressLevel;
   gesture: Gesture;
   listening: boolean;
@@ -84,6 +96,8 @@ interface NeuroEaseContextValue {
   weeklyRhythm: RhythmDayPoint[];
   hasRhythmData: boolean;
   setMode: (mode: NeuroMode) => void;
+  snoozeCalmOffer: () => void;
+  startShortFocus: (minutes?: number) => void;
   addTask: (title: string, effort: Effort) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
@@ -169,23 +183,41 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(() => createEmptyPersistedState());
   const [hydrated, setHydrated] = useState(false);
   const [emergencyStop, setEmergencyStop] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [todayKey, setTodayKey] = useState(() => getLocalDateKey());
   const completingRef = useRef(false);
 
   // Hydrate persisted client-side state after mount (never read localStorage during SSR).
   useEffect(() => {
     const loaded = loadPersistedState();
-    const nowMs = Date.now();
+    const currentNowMs = Date.now();
     let timer = loaded.focusTimer;
 
     if (timer.running && timer.endAtMs !== null) {
-      const remaining = computeRemainingSeconds(timer.endAtMs, nowMs);
+      const remaining = computeRemainingSeconds(timer.endAtMs, currentNowMs);
       timer = { ...timer, secondsRemaining: remaining };
     }
 
     setState({ ...loaded, focusTimer: timer });
-    setTodayKey(getLocalDateKey(new Date(nowMs)));
+    setNowMs(currentNowMs);
+    setTodayKey(getLocalDateKey(new Date(currentNowMs)));
     setHydrated(true);
+  }, []);
+
+  // Periodic minute tick so break-elapsed time and Calm Mode snooze expiry stay accurate.
+  useEffect(() => {
+    const tick = () => {
+      const currentNowMs = Date.now();
+      setNowMs(currentNowMs);
+      const nextKey = getLocalDateKey(new Date(currentNowMs));
+      setTodayKey((prev) => (prev === nextKey ? prev : nextKey));
+    };
+    const intervalId = window.setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
 
   // Persist every change once hydrated.
@@ -194,10 +226,46 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
     savePersistedState({ ...state, version: STORAGE_VERSION });
   }, [hydrated, state]);
 
-  const { stress, level, wellnessScore } = useMemo(
+  const todayStats = useMemo(
+    () => getDailyStatsForDate(state.dailyStats, todayKey),
+    [state.dailyStats, todayKey],
+  );
+
+  const openTaskCount = useMemo(
+    () => state.tasks.filter((task) => !task.completed).length,
+    [state.tasks],
+  );
+
+  const minutesSinceLastBreak = useMemo(
+    () => getMinutesSinceBreakToday(state.lastBreakAt, nowMs),
+    [nowMs, state.lastBreakAt],
+  );
+
+  const overload = useMemo<OverloadResult>(
+    () =>
+      calculateOverload({
+        latestMood: state.moodCheckIns[0]?.mood ?? null,
+        openTaskCount,
+        abandonedTimersToday: todayStats.timersAbandoned,
+        minutesSinceLastBreak,
+        sensitivity: state.settings.sensitivity,
+      }),
+    [
+      minutesSinceLastBreak,
+      openTaskCount,
+      state.moodCheckIns,
+      state.settings.sensitivity,
+      todayStats.timersAbandoned,
+    ],
+  );
+
+  const { wellnessScore } = useMemo(
     () => deriveMoodEstimate(state.moodCheckIns),
     [state.moodCheckIns],
   );
+
+  const stress = overload.score;
+  const level = overload.level;
 
   const effectiveFocusLength = useMemo(
     () =>
@@ -228,10 +296,18 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
     const now = new Date();
     const dateKey = getLocalDateKey(now);
     const timer = current.focusTimer;
+    const stats = getDailyStatsForDate(current.dailyStats, dateKey);
+    const currentOverload = calculateOverload({
+      latestMood: current.moodCheckIns[0]?.mood ?? null,
+      openTaskCount: current.tasks.filter((task) => !task.completed).length,
+      abandonedTimersToday: stats.timersAbandoned,
+      minutesSinceLastBreak: getMinutesSinceBreakToday(current.lastBreakAt, now.getTime()),
+      sensitivity: current.settings.sensitivity,
+    });
     const effectiveDuration = getEffectiveFocusLength(
       timer.focusLength,
       current.settings.adaptiveTiming,
-      deriveMoodEstimate(current.moodCheckIns).level,
+      currentOverload.level,
     );
 
     if (timer.phase === "focus") {
@@ -275,6 +351,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
     return {
       ...current,
       dailyStats: nextDailyStats,
+      lastBreakAt: now.toISOString(),
       activities: [
         makeActivity("Break completed", "Ready for your next focus block", "reminder"),
         ...current.activities,
@@ -297,13 +374,15 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
 
     const syncRemaining = () => {
       const dateNow = new Date();
+      const currentNowMs = dateNow.getTime();
+      setNowMs(currentNowMs);
       const nextKey = getLocalDateKey(dateNow);
       setTodayKey((prev) => (prev === nextKey ? prev : nextKey));
 
       setState((current) => {
         const timer = current.focusTimer;
         if (!timer.running || timer.endAtMs === null) return current;
-        const remaining = computeRemainingSeconds(timer.endAtMs, dateNow.getTime());
+        const remaining = computeRemainingSeconds(timer.endAtMs, currentNowMs);
         if (remaining <= 0) {
           if (completingRef.current) return current;
           completingRef.current = true;
@@ -338,6 +417,8 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       ...current,
       mode: nextMode,
       calmDismissed: nextMode === "focus",
+      calmSnoozedUntilMs:
+        nextMode === "focus" ? Date.now() + CALM_SNOOZE_MS : current.calmSnoozedUntilMs,
       activities: [
         makeActivity(
           nextMode === "calm" ? "Calm mode started" : "Focus mode resumed",
@@ -346,6 +427,48 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
         ),
         ...current.activities,
       ].slice(0, 20),
+    }));
+    if (nextMode === "focus") {
+      setNowMs(Date.now());
+    }
+  }, []);
+
+  const snoozeCalmOffer = useCallback(() => {
+    const currentNowMs = Date.now();
+    const snoozedUntil = currentNowMs + CALM_SNOOZE_MS;
+    setNowMs(currentNowMs);
+    setState((current) => ({
+      ...current,
+      calmSnoozedUntilMs: snoozedUntil,
+      activities: [
+        makeActivity("Calm Mode snoozed", "We’ll hold off offering for 10 minutes", "mode"),
+        ...current.activities,
+      ].slice(0, 20),
+    }));
+  }, []);
+
+  const startShortFocus = useCallback((minutes = 10) => {
+    const clamped = Math.min(60, Math.max(10, Math.round(minutes)));
+    const currentNowMs = Date.now();
+    setNowMs(currentNowMs);
+    setState((current) => ({
+      ...current,
+      mode: "focus",
+      calmDismissed: true,
+      calmSnoozedUntilMs: currentNowMs + CALM_SNOOZE_MS,
+      activities: [
+        makeActivity("Short focus started", `${clamped} min gentle start`, "mode"),
+        ...current.activities,
+      ].slice(0, 20),
+      focusTimer: {
+        ...current.focusTimer,
+        focusLength: clamped,
+        phase: "focus",
+        secondsRemaining: clamped * 60,
+        running: true,
+        endAtMs: currentNowMs + clamped * 60 * 1000,
+        breakCounted: false,
+      },
     }));
   }, []);
 
@@ -437,9 +560,12 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const recordBreak = useCallback(() => {
-    const dateKey = getLocalDateKey();
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    setNowMs(now.getTime());
     setState((current) => ({
       ...current,
+      lastBreakAt: now.toISOString(),
       dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
         ...entry,
         breaks: entry.breaks + 1,
@@ -461,7 +587,9 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startBreakNow = useCallback(() => {
-    const dateKey = getLocalDateKey();
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    setNowMs(now.getTime());
     setState((current) => {
       const alreadyOnCountedBreak =
         current.focusTimer.phase === "break" && current.focusTimer.breakCounted;
@@ -473,6 +601,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
           }));
       return {
         ...current,
+        lastBreakAt: now.toISOString(),
         dailyStats: nextDailyStats,
         activities: alreadyOnCountedBreak
           ? current.activities
@@ -502,12 +631,14 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
     const lower = cleaned.toLowerCase();
     const now = new Date();
     const dateKey = getLocalDateKey(now);
+    setNowMs(now.getTime());
 
     setState((current) => {
       let feedback = "Command logged locally. Full agent parsing arrives in Phase 3.";
       let intent = "custom";
       let nextMode = current.mode;
       let nextCalmDismissed = current.calmDismissed;
+      let nextLastBreakAt = current.lastBreakAt;
       let nextDailyStats = updateDailyStats(current.dailyStats, dateKey, (entry) => ({
         ...entry,
         commandsUsed: entry.commandsUsed + 1,
@@ -527,6 +658,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       } else if (lower.includes("break")) {
         feedback = `A ${current.focusTimer.breakLength}-minute break is ready.`;
         intent = "break";
+        nextLastBreakAt = now.toISOString();
         const alreadyCounted =
           current.focusTimer.phase === "break" && current.focusTimer.breakCounted;
         if (!alreadyCounted) {
@@ -556,6 +688,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
         ...current,
         mode: nextMode,
         calmDismissed: nextCalmDismissed,
+        lastBreakAt: nextLastBreakAt,
         dailyStats: nextDailyStats,
         focusTimer: nextTimer,
         lastCommand: command,
@@ -583,10 +716,12 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       note: note.trim(),
       createdAt: now.toISOString(),
     };
+    setNowMs(now.getTime());
     setState((current) => ({
       ...current,
       moodCheckIns: [checkIn, ...current.moodCheckIns].slice(0, 100),
       calmDismissed: clampedMood <= 2 ? false : current.calmDismissed,
+      calmSnoozedUntilMs: clampedMood <= 2 ? null : current.calmSnoozedUntilMs,
       dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
         ...entry,
         moodSum: entry.moodSum + clampedMood,
@@ -602,11 +737,18 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   const setFocusLength = useCallback((minutes: number) => {
     const clamped = Math.min(60, Math.max(10, Math.round(minutes || 10)));
     setState((current) => {
-      const currentLevel = deriveMoodEstimate(current.moodCheckIns).level;
+      const stats = getDailyStatsForDate(current.dailyStats, getLocalDateKey());
+      const currentOverload = calculateOverload({
+        latestMood: current.moodCheckIns[0]?.mood ?? null,
+        openTaskCount: current.tasks.filter((task) => !task.completed).length,
+        abandonedTimersToday: stats.timersAbandoned,
+        minutesSinceLastBreak: getMinutesSinceBreakToday(current.lastBreakAt),
+        sensitivity: current.settings.sensitivity,
+      });
       const nextEffective = getEffectiveFocusLength(
         clamped,
         current.settings.adaptiveTiming,
-        currentLevel,
+        currentOverload.level,
       );
       const shouldUpdateRemaining =
         !current.focusTimer.running && current.focusTimer.phase === "focus";
@@ -642,13 +784,14 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleFocusRunning = useCallback(() => {
-    const nowMs = Date.now();
+    const currentNowMs = Date.now();
+    setNowMs(currentNowMs);
     setState((current) => {
       const timer = current.focusTimer;
       if (timer.running) {
         const remaining =
           timer.endAtMs !== null
-            ? computeRemainingSeconds(timer.endAtMs, nowMs)
+            ? computeRemainingSeconds(timer.endAtMs, currentNowMs)
             : timer.secondsRemaining;
         return {
           ...current,
@@ -660,6 +803,14 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
           },
         };
       }
+      const stats = getDailyStatsForDate(current.dailyStats, getLocalDateKey());
+      const currentOverload = calculateOverload({
+        latestMood: current.moodCheckIns[0]?.mood ?? null,
+        openTaskCount: current.tasks.filter((task) => !task.completed).length,
+        abandonedTimersToday: stats.timersAbandoned,
+        minutesSinceLastBreak: getMinutesSinceBreakToday(current.lastBreakAt, currentNowMs),
+        sensitivity: current.settings.sensitivity,
+      });
       const nextSeconds =
         timer.secondsRemaining > 0
           ? timer.secondsRemaining
@@ -667,7 +818,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
             ? getEffectiveFocusLength(
                 timer.focusLength,
                 current.settings.adaptiveTiming,
-                deriveMoodEstimate(current.moodCheckIns).level,
+                currentOverload.level,
               ) * 60
             : timer.breakLength * 60;
       return {
@@ -676,22 +827,50 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
           ...timer,
           running: true,
           secondsRemaining: nextSeconds,
-          endAtMs: nowMs + nextSeconds * 1000,
+          endAtMs: currentNowMs + nextSeconds * 1000,
         },
       };
     });
   }, []);
 
   const resetFocusTimer = useCallback(() => {
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    setNowMs(now.getTime());
     setState((current) => {
-      const currentLevel = deriveMoodEstimate(current.moodCheckIns).level;
+      const stats = getDailyStatsForDate(current.dailyStats, dateKey);
+      const currentOverload = calculateOverload({
+        latestMood: current.moodCheckIns[0]?.mood ?? null,
+        openTaskCount: current.tasks.filter((task) => !task.completed).length,
+        abandonedTimersToday: stats.timersAbandoned,
+        minutesSinceLastBreak: getMinutesSinceBreakToday(current.lastBreakAt, now.getTime()),
+        sensitivity: current.settings.sensitivity,
+      });
       const nextEffective = getEffectiveFocusLength(
         current.focusTimer.focusLength,
         current.settings.adaptiveTiming,
-        currentLevel,
+        currentOverload.level,
       );
+      const wasAbandoned =
+        current.focusTimer.phase === "focus" &&
+        (current.focusTimer.running || current.focusTimer.secondsRemaining < nextEffective * 60);
+
+      const nextDailyStats = wasAbandoned
+        ? updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+            ...entry,
+            timersAbandoned: entry.timersAbandoned + 1,
+          }))
+        : current.dailyStats;
+
       return {
         ...current,
+        dailyStats: nextDailyStats,
+        activities: wasAbandoned
+          ? [
+              makeActivity("Focus stopped early", "Reset before finishing the session", "mode"),
+              ...current.activities,
+            ].slice(0, 20)
+          : current.activities,
         focusTimer: {
           ...current.focusTimer,
           running: false,
@@ -715,13 +894,9 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   const deletePersonalData = useCallback(() => {
     clearPersistedState();
     setEmergencyStop(false);
+    setNowMs(Date.now());
     setState(createEmptyPersistedState());
   }, []);
-
-  const todayStats = useMemo(
-    () => getDailyStatsForDate(state.dailyStats, todayKey),
-    [state.dailyStats, todayKey],
-  );
 
   const weeklyRhythm = useMemo<RhythmDayPoint[]>(
     () => getLast7DaysRhythm(state.dailyStats),
@@ -729,12 +904,24 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
   );
 
   const hasRhythmData = useMemo(() => hasAnyRhythmData(weeklyRhythm), [weeklyRhythm]);
-  const isCalmMode = shouldEnterCalmMode(level, state.mode, state.calmDismissed);
+
+  // Phase 2 rule: never force Calm Mode automatically—offer it above threshold instead.
+  const isCalmMode = state.mode === "calm";
+  const calmOfferVisible = shouldOfferCalmMode(
+    overload,
+    state.mode,
+    state.calmSnoozedUntilMs,
+    nowMs,
+  );
 
   const value = useMemo<NeuroEaseContextValue>(
     () => ({
       stress,
       wellnessScore,
+      overload,
+      calmOfferVisible,
+      calmSnoozedUntilMs: state.calmSnoozedUntilMs,
+      timersAbandonedToday: todayStats.timersAbandoned,
       level,
       gesture: "none",
       listening: false,
@@ -762,6 +949,8 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       weeklyRhythm,
       hasRhythmData,
       setMode,
+      snoozeCalmOffer,
+      startShortFocus,
       addTask,
       toggleTask,
       deleteTask,
@@ -784,16 +973,20 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
     [
       stress,
       wellnessScore,
-      level,
+      overload,
+      calmOfferVisible,
       state,
-      isCalmMode,
       todayStats,
+      level,
+      isCalmMode,
       emergencyStop,
       hydrated,
       effectiveFocusLength,
       weeklyRhythm,
       hasRhythmData,
       setMode,
+      snoozeCalmOffer,
+      startShortFocus,
       addTask,
       toggleTask,
       deleteTask,
