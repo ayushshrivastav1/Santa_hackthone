@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
-import { Send, Sparkles, Volume2 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Check, Send, Sparkles, Volume2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,128 +12,180 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useNeuroEase } from "@/hooks/useNeuroEase";
+import { runCommandPipeline } from "@/lib/agent/pipeline";
+import { MAX_AGENT_INPUT_LENGTH, type PendingBreakdownApproval } from "@/lib/agent/tools";
 
-type HelpPath = "/dashboard" | "/focus" | "/wellness" | "/controls" | "/settings";
 type HelpMessage = {
   id: number;
   sender: "you" | "buddy";
   text: string;
-  link?: { to: HelpPath; label: string };
+  badge?: string;
+  isSafety?: boolean;
 };
 
 const welcomeMessage: HelpMessage = {
   id: 0,
   sender: "buddy",
-  text: "Hi, I’m Sunbeam! I can help you find a timer, a breathing break, or an accessibility setting. What would feel helpful?",
+  text: "Hi, I’m Sunbeam! Try a quick command (“add task call mom”, “pandrah minute focus shuru karo”) or tell me if you feel overwhelmed and I’ll help break one step down.",
 };
 
-function makeAnswer(question: string): Omit<HelpMessage, "id" | "sender"> {
-  const text = question.toLowerCase();
-
-  if (
-    text.includes("stress") ||
-    text.includes("calm") ||
-    text.includes("panic") ||
-    text.includes("overwhelm")
-  ) {
-    return {
-      text: "Let’s make a little room to breathe. I’ve opened Calm Mode for you. You can also pick a gentle exercise whenever you’re ready.",
-      link: { to: "/wellness", label: "Find a gentle exercise" },
-    };
-  }
-  if (text.includes("timer") || text.includes("focus") || text.includes("pomodoro")) {
-    return {
-      text: "Your focus timer is ready. Start, pause, or reset it whenever you like. It keeps its place while you visit other pages.",
-      link: { to: "/focus", label: "Open the focus timer" },
-    };
-  }
-  if (
-    text.includes("breath") ||
-    text.includes("wellness") ||
-    text.includes("exercise") ||
-    text.includes("stretch")
-  ) {
-    return {
-      text: "There are short breathing, grounding, and stretching activities to choose from. Go at your own pace and stop whenever you need.",
-      link: { to: "/wellness", label: "Browse gentle exercises" },
-    };
-  }
-  if (
-    text.includes("font") ||
-    text.includes("text") ||
-    text.includes("contrast") ||
-    text.includes("accessib") ||
-    text.includes("motion")
-  ) {
-    return {
-      text: "You can make text larger, turn on stronger contrast, pick a dyslexia-friendly typeface, or reduce movement in Settings.",
-      link: { to: "/settings", label: "Open accessibility settings" },
-    };
-  }
-  if (
-    text.includes("voice") ||
-    text.includes("gesture") ||
-    text.includes("command") ||
-    text.includes("control")
-  ) {
-    return {
-      text: "Hands-free controls can be paused at any time. You can also try a sample command without connecting a microphone.",
-      link: { to: "/controls", label: "See hands-free controls" },
-    };
-  }
-
-  return {
-    text: "You can explore your dashboard, start a focus timer, or choose a short wellness activity. I’m here to help you find a calm next step.",
-    link: { to: "/dashboard", label: "Go to your dashboard" },
-  };
-}
-
 export function HelpCompanion() {
-  const { setMode, settings } = useNeuroEase();
+  const navigate = useNavigate();
+  const {
+    mode,
+    overload,
+    tasks,
+    settings,
+    setMode,
+    addTask,
+    completeTaskByQuery,
+    startShortFocus,
+    pauseFocusTimer,
+    startBreakNow,
+    logCommand,
+  } = useNeuroEase();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<HelpMessage[]>([welcomeMessage]);
+  const [pendingBreakdown, setPendingBreakdown] = useState<PendingBreakdownApproval | null>(null);
 
   const closeHelp = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
       setDraft("");
+      setBusy(false);
+      setPendingBreakdown(null);
       setMessages([welcomeMessage]);
       window.speechSynthesis?.cancel();
     }
-  };
-
-  const ask = (question: string) => {
-    const cleanQuestion = question.trim();
-    if (!cleanQuestion) return;
-
-    const answer = makeAnswer(cleanQuestion);
-    if (
-      cleanQuestion.toLowerCase().includes("stress") ||
-      cleanQuestion.toLowerCase().includes("panic") ||
-      cleanQuestion.toLowerCase().includes("overwhelm") ||
-      cleanQuestion.toLowerCase().includes("calm")
-    ) {
-      setMode("calm");
-    }
-
-    setMessages((current) => [
-      ...current,
-      { id: Date.now(), sender: "you", text: cleanQuestion },
-      { id: Date.now() + 1, sender: "buddy", ...answer },
-    ]);
-    setDraft("");
-  };
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    ask(draft);
   };
 
   const readAloud = (text: string) => {
     if (!settings.voiceFeedback || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  };
+
+  const ask = async (question: string) => {
+    const cleanQuestion = question.trim().slice(0, MAX_AGENT_INPUT_LENGTH);
+    if (!cleanQuestion || busy) return;
+
+    const userMsgId = Date.now();
+    setMessages((current) => [...current, { id: userMsgId, sender: "you", text: cleanQuestion }]);
+    setDraft("");
+    setBusy(true);
+    setPendingBreakdown(null);
+
+    try {
+      const result = await runCommandPipeline(cleanQuestion, {
+        mode,
+        overloadScore: overload.score,
+        overloadSummary: overload.summary,
+        tasks,
+      });
+
+      if (result.kind === "safety") {
+        setMessages((current) => [
+          ...current,
+          {
+            id: userMsgId + 1,
+            sender: "buddy",
+            text: result.reply,
+            badge: `Support · Tele-MANAS ${result.helpline}`,
+            isSafety: true,
+          },
+        ]);
+        return;
+      }
+
+      if (result.kind === "intent") {
+        const intent = result.intent;
+        let finalReply = result.reply;
+        if (intent.type === "add_task") {
+          addTask(intent.title, intent.effort);
+        } else if (intent.type === "complete_task") {
+          const matched = completeTaskByQuery(intent.query);
+          finalReply = matched
+            ? `Marked “${matched.title}” complete.`
+            : `I couldn’t find an unfinished task matching “${intent.query}”.`;
+        } else if (intent.type === "start_focus") {
+          startShortFocus(intent.minutes);
+          navigate({ to: "/focus" });
+        } else if (intent.type === "pause_focus") {
+          pauseFocusTimer();
+        } else if (intent.type === "start_break") {
+          startBreakNow();
+          navigate({ to: "/focus" });
+        } else if (intent.type === "set_mode") {
+          setMode(intent.mode);
+        } else if (intent.type === "navigate") {
+          navigate({ to: intent.path });
+        }
+        logCommand(cleanQuestion, intent.type, finalReply);
+        setMessages((current) => [
+          ...current,
+          { id: userMsgId + 1, sender: "buddy", text: finalReply, badge: "Quick parser" },
+        ]);
+        return;
+      }
+
+      for (const action of result.actions) {
+        if (action.type === "add_task") {
+          addTask(action.title, action.effort);
+        } else if (action.type === "complete_task") {
+          completeTaskByQuery(action.taskTitle);
+        } else if (action.type === "start_focus") {
+          startShortFocus(action.minutes);
+        } else if (action.type === "set_mode") {
+          setMode(action.mode);
+        } else if (action.type === "open_page") {
+          navigate({ to: action.path });
+        }
+      }
+
+      if (result.pendingBreakdown) {
+        setPendingBreakdown(result.pendingBreakdown);
+      }
+
+      logCommand(
+        cleanQuestion,
+        result.response.source === "gemini" ? "sunbeam_agent" : "fallback",
+        result.reply,
+      );
+
+      setMessages((current) => [
+        ...current,
+        {
+          id: userMsgId + 1,
+          sender: "buddy",
+          text: result.reply,
+          badge: result.response.source === "gemini" ? "Sunbeam AI" : "Offline fallback",
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approveBreakdown = () => {
+    if (!pendingBreakdown) return;
+    addTask(pendingBreakdown.firstStep, "low");
+    setMessages((current) => [
+      ...current,
+      {
+        id: Date.now(),
+        sender: "buddy",
+        text: `Saved “${pendingBreakdown.firstStep}” as a low-effort task. Start a 10-minute block whenever you’re ready.`,
+        badge: "Saved",
+      },
+    ]);
+    setPendingBreakdown(null);
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void ask(draft);
   };
 
   return (
@@ -166,7 +218,7 @@ export function HelpCompanion() {
                   Sunbeam <Sparkles className="size-5 text-coral" aria-hidden="true" />
                 </DialogTitle>
                 <DialogDescription className="mt-1 leading-5">
-                  A friendly NeuroEase helper
+                  Parser first · Gemini helper when configured
                 </DialogDescription>
               </div>
             </div>
@@ -182,8 +234,19 @@ export function HelpCompanion() {
             {messages.map((message) => (
               <div
                 key={message.id}
-                className={`max-w-[92%] rounded-lg p-3 ${message.sender === "you" ? "ml-auto bg-sunshine/50 text-foreground" : "mr-auto bg-mint/35 text-foreground"}`}
+                className={`max-w-[92%] rounded-lg p-3 ${
+                  message.isSafety
+                    ? "mr-auto border border-stress-high/50 bg-coral/15 text-foreground"
+                    : message.sender === "you"
+                      ? "ml-auto bg-sunshine/50 text-foreground"
+                      : "mr-auto bg-mint/35 text-foreground"
+                }`}
               >
+                {message.badge ? (
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {message.badge}
+                  </p>
+                ) : null}
                 <p className="text-sm leading-6">{message.text}</p>
                 {message.sender === "buddy" && settings.voiceFeedback ? (
                   <Button
@@ -191,46 +254,73 @@ export function HelpCompanion() {
                     size="sm"
                     variant="ghost"
                     onClick={() => readAloud(message.text)}
-                    className="mt-1 min-h-11 px-2 text-sm"
+                    className="mt-1 min-h-10 px-2 text-xs"
                     aria-label="Read Sunbeam’s reply aloud"
                   >
-                    <Volume2 className="size-5" aria-hidden="true" /> Read aloud
-                  </Button>
-                ) : null}
-                {message.link ? (
-                  <Button
-                    type="button"
-                    asChild
-                    size="sm"
-                    variant="secondary"
-                    className="mt-2 min-h-11 whitespace-normal text-left"
-                  >
-                    <Link to={message.link.to} onClick={() => closeHelp(false)}>
-                      {message.link.label}
-                    </Link>
+                    <Volume2 className="size-4" aria-hidden="true" /> Read aloud
                   </Button>
                 ) : null}
               </div>
             ))}
+
+            {pendingBreakdown ? (
+              <div className="rounded-xl border border-sunshine/70 bg-sunshine/20 p-3.5 text-left">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-marigold">
+                  Approve before saving · ~{pendingBreakdown.estimatedMinutes} min
+                </p>
+                <p className="mt-1 text-sm font-semibold text-foreground">
+                  {pendingBreakdown.firstStep}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  From: {pendingBreakdown.originalTask}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="min-h-10 bg-sunshine font-semibold text-primary-foreground hover:bg-sunshine/90"
+                    onClick={approveBreakdown}
+                  >
+                    <Check className="size-4" aria-hidden="true" /> Approve &amp; save
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-10 bg-card"
+                    onClick={() => setPendingBreakdown(null)}
+                  >
+                    <X className="size-4" aria-hidden="true" /> Dismiss
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {busy ? (
+              <p className="mr-auto rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                Thinking…
+              </p>
+            ) : null}
           </div>
 
           <div className="shrink-0 border-t border-border bg-card p-4">
             <div className="mb-3 flex flex-wrap gap-2" aria-label="Suggested questions">
               {[
-                { label: "Start a timer", question: "Can you help me start a focus timer?" },
                 {
-                  label: "Find a breathing exercise",
-                  question: "Where can I find a breathing exercise?",
+                  label: "Give me something small",
+                  question: "I'm overwhelmed, give me something small",
                 },
-                { label: "Make text larger", question: "How can I make the text larger?" },
+                { label: "15 min focus", question: "pandrah minute focus shuru karo" },
+                { label: "Add task", question: "add task call mom" },
               ].map((suggestion) => (
                 <Button
                   key={suggestion.label}
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => ask(suggestion.question)}
-                  className="min-h-11 rounded-full border-sky/70 bg-sky/15 px-3 text-sm hover:bg-sky/25"
+                  disabled={busy}
+                  onClick={() => void ask(suggestion.question)}
+                  className="min-h-10 rounded-full border-sky/70 bg-sky/15 px-3 text-xs hover:bg-sky/25"
                 >
                   {suggestion.label}
                 </Button>
@@ -243,6 +333,7 @@ export function HelpCompanion() {
               <Input
                 id="sunbeam-message"
                 value={draft}
+                maxLength={MAX_AGENT_INPUT_LENGTH}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder="What would help right now?"
                 className="min-h-12 flex-1 text-base"
@@ -250,16 +341,13 @@ export function HelpCompanion() {
               <Button
                 type="submit"
                 size="icon"
-                className="min-h-12 min-w-12 rounded-full bg-coral text-accent-foreground hover:bg-coral/90"
-                aria-label="Send question to Sunbeam"
-                disabled={!draft.trim()}
+                disabled={busy || !draft.trim()}
+                className="min-h-12 min-w-12 bg-sunshine text-primary-foreground hover:bg-sunshine/90"
+                aria-label="Send message to Sunbeam"
               >
-                <Send className="size-5" aria-hidden="true" />
+                <Send className="size-4" aria-hidden="true" />
               </Button>
             </form>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Your messages aren’t saved. Sunbeam provides workspace guidance, not health advice.
-            </p>
           </div>
         </DialogContent>
       </Dialog>

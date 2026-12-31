@@ -100,11 +100,13 @@ interface NeuroEaseContextValue {
   startShortFocus: (minutes?: number) => void;
   addTask: (title: string, effort: Effort) => void;
   toggleTask: (id: string) => void;
+  completeTaskByQuery: (query: string) => NeuroTask | null;
   deleteTask: (id: string) => void;
   setBrightness: (brightness: number) => void;
   updateSettings: (next: Partial<AccessibilitySettings>) => void;
   toggleEmergencyStop: () => void;
   simulateCommand: (text: string) => void;
+  logCommand: (text: string, intent: string, feedback: string) => void;
   addCustomCommand: (command: CustomCommand) => void;
   addMoodCheckIn: (mood: number, note: string) => void;
   recordBreak: () => void;
@@ -112,6 +114,7 @@ interface NeuroEaseContextValue {
   setFocusLength: (minutes: number) => void;
   setBreakLength: (minutes: number) => void;
   toggleFocusRunning: () => void;
+  pauseFocusTimer: () => void;
   resetFocusTimer: () => void;
   startBreakNow: () => void;
   completeOnboarding: (sensitivity: StressLevel) => void;
@@ -507,6 +510,79 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
           makeActivity(nextCompleted ? "Task completed" : "Task reopened", target.title, "task"),
           ...current.activities,
         ].slice(0, 20),
+      };
+    });
+  }, []);
+
+  const completeTaskByQuery = useCallback(
+    (query: string): NeuroTask | null => {
+      const normalized = query.trim().toLowerCase();
+      if (!normalized) return null;
+      const match =
+        state.tasks.find((task) => !task.completed && task.title.toLowerCase() === normalized) ??
+        state.tasks.find(
+          (task) => !task.completed && task.title.toLowerCase().includes(normalized),
+        ) ??
+        null;
+      if (!match) return null;
+      setState((current) => ({
+        ...current,
+        tasks: current.tasks.map((task) =>
+          task.id === match.id ? { ...task, completed: true } : task,
+        ),
+        activities: [
+          makeActivity("Task completed", match.title, "task"),
+          ...current.activities,
+        ].slice(0, 20),
+      }));
+      return match;
+    },
+    [state.tasks],
+  );
+
+  const logCommand = useCallback((text: string, intent: string, feedback: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    setNowMs(now.getTime());
+    setState((current) => ({
+      ...current,
+      lastCommand: {
+        text: cleaned,
+        intent,
+        feedback,
+        ts: formatTime(now),
+      },
+      dailyStats: updateDailyStats(current.dailyStats, dateKey, (entry) => ({
+        ...entry,
+        commandsUsed: entry.commandsUsed + 1,
+      })),
+      activities: [
+        makeActivity("Command", `“${cleaned}” · ${feedback}`, "voice"),
+        ...current.activities,
+      ].slice(0, 20),
+    }));
+  }, []);
+
+  const pauseFocusTimer = useCallback(() => {
+    const currentNowMs = Date.now();
+    setNowMs(currentNowMs);
+    setState((current) => {
+      const timer = current.focusTimer;
+      if (!timer.running) return current;
+      const remaining =
+        timer.endAtMs !== null
+          ? computeRemainingSeconds(timer.endAtMs, currentNowMs)
+          : timer.secondsRemaining;
+      return {
+        ...current,
+        focusTimer: {
+          ...timer,
+          running: false,
+          endAtMs: null,
+          secondsRemaining: remaining,
+        },
       };
     });
   }, []);
@@ -953,11 +1029,13 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       startShortFocus,
       addTask,
       toggleTask,
+      completeTaskByQuery,
       deleteTask,
       setBrightness,
       updateSettings,
       toggleEmergencyStop,
       simulateCommand,
+      logCommand,
       addCustomCommand,
       addMoodCheckIn,
       recordBreak,
@@ -965,6 +1043,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       setFocusLength,
       setBreakLength,
       toggleFocusRunning,
+      pauseFocusTimer,
       resetFocusTimer,
       startBreakNow,
       completeOnboarding,
@@ -989,11 +1068,13 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       startShortFocus,
       addTask,
       toggleTask,
+      completeTaskByQuery,
       deleteTask,
       setBrightness,
       updateSettings,
       toggleEmergencyStop,
       simulateCommand,
+      logCommand,
       addCustomCommand,
       addMoodCheckIn,
       recordBreak,
@@ -1001,6 +1082,7 @@ export function NeuroEaseProvider({ children }: { children: ReactNode }) {
       setFocusLength,
       setBreakLength,
       toggleFocusRunning,
+      pauseFocusTimer,
       resetFocusTimer,
       startBreakNow,
       completeOnboarding,

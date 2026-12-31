@@ -22,6 +22,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useNeuroEase } from "@/hooks/useNeuroEase";
+import { detectSelfHarmRisk, SELF_HARM_SUPPORT_MESSAGE } from "@/lib/agent/safety";
 
 export interface WellnessExercise {
   id: string;
@@ -69,7 +70,10 @@ export function WellnessSessionDialog({
 
   const steps = exercise?.steps ?? [];
   const totalDurationSeconds = (exercise?.duration ?? 1) * 60;
-  const reframeReady = Boolean(thought.trim() && evidence.trim() && reframe.trim());
+  const worksheetSafetyFlag =
+    exercise?.kind === "worksheet" && detectSelfHarmRisk(`${thought} ${evidence} ${reframe}`);
+  const reframeReady =
+    !worksheetSafetyFlag && Boolean(thought.trim() && evidence.trim() && reframe.trim());
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -280,7 +284,14 @@ export function WellnessSessionDialog({
                 className="min-h-16"
               />
             </div>
-            {reframeReady ? (
+            {worksheetSafetyFlag ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-stress-high/50 bg-coral/15 p-4 text-sm leading-6 text-foreground"
+              >
+                {SELF_HARM_SUPPORT_MESSAGE}
+              </div>
+            ) : reframeReady ? (
               <div className="rounded-xl border border-sunshine/60 bg-sunshine/25 p-4">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-marigold">
                   <Sparkles className="size-3.5" aria-hidden="true" /> A balanced summary
