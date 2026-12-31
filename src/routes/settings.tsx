@@ -87,7 +87,11 @@ function SettingsPage() {
   };
 
   const eraseData = () => {
-    if (window.confirm("Clear saved commands and activity from this device?")) {
+    if (
+      window.confirm(
+        "Clear all saved data (tasks, focus sessions, daily stats, mood check-ins, activity, custom commands, and settings) from this browser?",
+      )
+    ) {
       deletePersonalData();
     }
   };

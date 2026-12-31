@@ -36,7 +36,7 @@ describe("Overload score engine", () => {
       sensitivity: "medium",
     });
     expect(lowMood.hasSignals).toBe(true);
-    expect(lowMood.score).toBe(42);
+    expect(lowMood.score).toBe(50);
     expect(lowMood.reasons).toEqual(["you rated 2/5"]);
 
     const greatMood = calculateOverload({
@@ -126,19 +126,19 @@ describe("Overload score engine", () => {
   it("combines reasons clearly and applies sensitivity thresholds", () => {
     const medium = calculateOverload({
       latestMood: 2,
-      openTaskCount: 9,
+      openTaskCount: 5,
       abandonedTimersToday: 0,
       minutesSinceLastBreak: null,
       sensitivity: "medium",
     });
-    expect(medium.score).toBe(67);
+    expect(medium.score).toBe(62);
     expect(medium.threshold).toBe(OVERLOAD_THRESHOLDS.medium);
-    expect(medium.summary).toBe("You rated 2/5 and have 9 open tasks");
+    expect(medium.summary).toBe("You rated 2/5 and have 5 open tasks");
     expect(shouldOfferCalmMode(medium, "focus", null)).toBe(true);
 
     const lowSensitivity = calculateOverload({
       latestMood: 2,
-      openTaskCount: 9,
+      openTaskCount: 5,
       abandonedTimersToday: 0,
       minutesSinceLastBreak: null,
       sensitivity: "low",
@@ -148,13 +148,23 @@ describe("Overload score engine", () => {
 
     const highSensitivity = calculateOverload({
       latestMood: 2,
-      openTaskCount: 3,
+      openTaskCount: 2,
       abandonedTimersToday: 0,
       minutesSinceLastBreak: null,
       sensitivity: "high",
     });
-    expect(highSensitivity.score).toBe(46);
+    expect(highSensitivity.score).toBe(50);
     expect(shouldOfferCalmMode(highSensitivity, "focus", null)).toBe(true);
+
+    const veryLowMood = calculateOverload({
+      latestMood: 1,
+      openTaskCount: 0,
+      abandonedTimersToday: 0,
+      minutesSinceLastBreak: null,
+      sensitivity: "medium",
+    });
+    expect(veryLowMood.score).toBe(65);
+    expect(shouldOfferCalmMode(veryLowMood, "focus", null)).toBe(true);
   });
 
   it("respects 10-minute snooze and does not offer when already in Calm Mode", () => {
@@ -166,7 +176,7 @@ describe("Overload score engine", () => {
       minutesSinceLastBreak: 60,
       sensitivity: "medium",
     });
-    expect(high.score).toBe(82);
+    expect(high.score).toBe(92);
 
     const snoozedUntil = now + CALM_SNOOZE_MS;
     expect(shouldOfferCalmMode(high, "focus", snoozedUntil, now + 60_000)).toBe(false);

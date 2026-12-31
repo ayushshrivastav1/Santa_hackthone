@@ -244,13 +244,22 @@ export function WellnessSessionDialog({
                 Your check-in has been saved on this device.
               </p>
             ) : null}
-            <Button
-              className="min-h-11 w-full bg-sunshine text-primary-foreground hover:bg-sunshine/90"
-              onClick={saveMood}
-              disabled={mood === null || saved}
-            >
-              <Check className="size-4" aria-hidden="true" /> Save check-in
-            </Button>
+            {saved ? (
+              <Button
+                className="min-h-11 w-full bg-sunshine text-primary-foreground hover:bg-sunshine/90"
+                onClick={() => onOpenChange(false)}
+              >
+                <Check className="size-4" aria-hidden="true" /> Done
+              </Button>
+            ) : (
+              <Button
+                className="min-h-11 w-full bg-sunshine text-primary-foreground hover:bg-sunshine/90"
+                onClick={saveMood}
+                disabled={mood === null}
+              >
+                <Check className="size-4" aria-hidden="true" /> Save check-in
+              </Button>
+            )}
           </div>
         ) : exercise.kind === "worksheet" ? (
           <div className="space-y-4">

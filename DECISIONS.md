@@ -41,7 +41,7 @@
 ## Phase 2 decisions
 
 ### 7. Overload estimate weights & thresholds (`src/lib/engines/overload.ts`)
-- **Chose:** Pure heuristic score (0–100) from 4 signals: mood (`1→55`, `2→42`, `3→22`, `4→8`, `5→0`), open tasks (`+4` each over 2, capped at `25`), abandoned timers today (`+10` each, capped at `20`), and time since last break today (`+5` per 15 min from 60 min, capped at `20`). Sensitivity thresholds: `high: 45`, `medium: 60`, `low: 75`.
+- **Chose:** Pure heuristic score (0–100) from 4 signals: mood (`1→65`, `2→50`, `3→22`, `4→8`, `5→0`), open tasks (`+4` each over 2, capped at `25`), abandoned timers today (`+10` each, capped at `20`), and time since last break today (`+5` per 15 min from 60 min, capped at `20`). Sensitivity thresholds: `high: 45`, `medium: 60`, `low: 75`.
 - **Rejected:** Automatic forced Calm Mode switch without user consent, and counting "time since break" for brand-new users with no break timestamp today.
 - **Why:** Users should stay in control—above threshold we **offer** Calm Mode with the visible reason and a 10-minute **Not now** snooze. Mood carries the highest weight because self-report is the strongest signal available; the other three signals nudge the score without triggering false positives alone. This is explicitly labeled an **estimate**, never a medical measurement.
 

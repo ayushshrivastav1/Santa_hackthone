@@ -6,8 +6,8 @@ import type { Effort, NeuroMode, NeuroTask, StressLevel } from "@/lib/engines/st
  */
 export const OVERLOAD_WEIGHTS = {
   mood: {
-    1: 55,
-    2: 42,
+    1: 65,
+    2: 50,
     3: 22,
     4: 8,
     5: 0,

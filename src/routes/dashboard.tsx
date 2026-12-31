@@ -122,7 +122,7 @@ function Dashboard() {
           title="Overload estimate"
           description={
             overload.hasSignals
-              ? `${overload.summary}. Estimate only—not a medical measurement.`
+              ? `${overload.summary}. Estimate only—not a medical measurement. Calm Mode offers at ${overload.threshold}/100.`
               : "Check in to get started. Estimate only—not a medical measurement."
           }
           className="xl:col-span-5"

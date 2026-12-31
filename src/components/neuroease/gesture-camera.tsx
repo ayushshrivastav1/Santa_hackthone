@@ -33,7 +33,9 @@ export function GestureCamera({
   onAction: (action: HandSignAction) => void;
 }) {
   const [status, setStatus] = useState<"idle" | "loading" | "active" | "error">("idle");
-  const [message, setMessage] = useState("Camera is off. Video stays on this device.");
+  const [message, setMessage] = useState(
+    "Camera is off. Video stays on this device (model needs internet on first load).",
+  );
   const [detectedSign, setDetectedSign] = useState<SupportedHandSign | null>(null);
   const [holdProgress, setHoldProgress] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);

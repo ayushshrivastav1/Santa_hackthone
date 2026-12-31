@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Send, Sparkles, Volume2, X } from "lucide-react";
 
@@ -50,6 +50,12 @@ export function HelpCompanion() {
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<HelpMessage[]>([welcomeMessage]);
   const [pendingBreakdown, setPendingBreakdown] = useState<PendingBreakdownApproval | null>(null);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    logEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [busy, messages, open, pendingBreakdown]);
 
   const closeHelp = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -300,6 +306,7 @@ export function HelpCompanion() {
                 Thinking…
               </p>
             ) : null}
+            <div ref={logEndRef} />
           </div>
 
           <div className="shrink-0 border-t border-border bg-card p-4">

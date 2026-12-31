@@ -62,8 +62,8 @@ export function OnboardingDialog() {
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-5 rounded-xl border border-sunshine/45 bg-sunshine/20 p-4 text-sm leading-6 text-foreground">
-                Your dashboard currently starts with simulated demo data while real local storage is
-                built in the next phase.
+                Your tasks, focus sessions, mood check-ins, and preferences are saved in this
+                browser so they stay ready whenever you return.
               </div>
             </>
           ) : null}
@@ -76,8 +76,8 @@ export function OnboardingDialog() {
               <DialogHeader className="text-left">
                 <DialogTitle className="text-2xl">Your camera and microphone</DialogTitle>
                 <DialogDescription className="mt-2 text-sm leading-6">
-                  Camera and microphone input are not active yet in this build. When added, they
-                  will only run when you explicitly turn them on, and you can stop them at any time.
+                  Voice and hand-sign controls only run when you explicitly turn them on in
+                  Controls, and Emergency Stop immediately releases both.
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -85,14 +85,15 @@ export function OnboardingDialog() {
                   <Hand className="mb-3 size-5 text-calm" aria-hidden="true" />
                   <p className="font-medium">Hand gestures</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Planned: simple hand signs to start, pause, or stop.
+                    On-device MediaPipe signs to start, pause, or stop. Video stays on your device.
                   </p>
                 </div>
                 <div className="rounded-xl border border-mint/55 bg-mint/20 p-4">
                   <Mic className="mb-3 size-5 text-positive" aria-hidden="true" />
                   <p className="font-medium">Voice commands</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Planned: voice commands (not active in this build).
+                    Push-to-talk sends audio to Gnani (or browser fallback). NeuroEase does not
+                    store audio.
                   </p>
                 </div>
               </div>

@@ -302,6 +302,9 @@ export const GoogleTranslateWidget = memo(() => {
       script.id = "google-translate-script";
       script.src = "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
       script.async = true;
+      script.onerror = () => {
+        // Translation is optional; keep the app working when external hosts are blocked.
+      };
       document.body.appendChild(script);
     }
   }, []);
