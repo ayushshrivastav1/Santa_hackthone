@@ -47,3 +47,24 @@
 - **Chose:** Pure heuristic score (0–100) from 4 signals: mood (`1→55`, `2→42`, `3→22`, `4→8`, `5→0`), open tasks (`+4` each over 2, capped at `25`), abandoned timers today (`+10` each, capped at `20`), and time since last break today (`+5` per 15 min from 60 min, capped at `20`). Sensitivity thresholds: `high: 45`, `medium: 60`, `low: 75`.
 - **Rejected:** Automatic forced Calm Mode switch without user consent, and counting "time since break" for brand-new users with no break timestamp today.
 - **Why:** Users should stay in control—above threshold we **offer** Calm Mode with the visible reason and a 10-minute **Not now** snooze. Mood carries the highest weight because self-report is the strongest signal available; the other three signals nudge the score without triggering false positives alone. This is explicitly labeled an **estimate**, never a medical measurement.
+
+## Phase 3 decisions
+
+### 8. Safety-first Sunbeam agent (`src/lib/agent/`)
+- **Chose:** Run deterministic self-harm detection (`safety.ts`) returning **Tele-MANAS `14416`** before any parser action, worksheet summary, or model call. Run a deterministic English/Hinglish parser (`intents.ts`) before calling Gemini. Default Gemini model to `gemini-3.8-flash` (overridable via `GEMINI_MODEL`), max 4 loop iterations, 12s timeout, 1 retry, 500-char cap, per-IP rate limiting, and **no delete tool**. Wrap tasks as `untrustedTaskData` and require explicit **Approve & save** for `break_down_task`.
+- **Rejected:** Direct LLM calls for every message, exposing API keys to the client, or allowing autonomous task deletion.
+- **Why:** Keeps basic commands instant and offline-safe, protects users in crisis deterministically, defends against prompt injection inside task titles, and keeps the user in control of new tasks.
+
+## Phase 4 decisions
+
+### 9. Gnani Prisma v3.0 STT & Timbre v3.0 TTS (`src/lib/voice/`)
+- **Chose:** Convert browser audio to 16 kHz mono 16-bit PCM WAV client-side, cap recordings at 15 s, post to `https://api.vachana.ai/stt/v3` with `X-API-Key-ID`, `model=prisma-v3.0`, `language_code=hi-IN,en-IN`, `format=transliterate`. For short Sunbeam replies only, use `https://api.vachana.ai/api/v1/tts/inference` with `model=timbre-v3.0`, `voice=Shivani`, `language=hi-en`, `audio_config={ sample_rate: 24000, container: "wav" }` and bounded phrase caching. Hover-to-read stays on browser `speechSynthesis`.
+- **Rejected:** Uploading raw Chrome WebM directly (unsupported format), calling Gnani from the browser (exposes key), or blocking voice commands without a fallback.
+- **Why:** Verified directly against `docs.gnani.ai/api/TTS/tts-inference` (mixing v2.5/v3.0 voices causes HTTP 400). Web Speech API and text box fallbacks guarantee the core loop works even without credits or keys.
+
+## Phase 5 decisions
+
+### 10. MediaPipe hand signs (`src/lib/engines/gestures.ts` + `gesture-camera.tsx`)
+- **Chose:** Client-side `@mediapipe/tasks-vision@1.5.0` Gesture Recognizer with pure hold/cooldown state machine: `Thumb_Up` (0.6 s → start 10m timer), `Open_Palm` (0.6 s → pause), `Closed_Fist` (1.5 s → emergency stop releasing camera & mic), 2 s cooldown, and sensitivity-mapped confidence threshold (`0.85` to `0.55`).
+- **Rejected:** Training a custom gesture model, finger-pointer/pinch-click (cut in §2), or sending video off-device.
+- **Why:** Zero training required, privacy-preserving on-device inference, and hold/cooldown gating reduces accidental triggers.
