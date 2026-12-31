@@ -28,7 +28,7 @@ export default defineConfig(({ command }) => ({
     tanstackStart({
       server: { entry: "server" },
     }),
-    ...(command === "build" ? [nitro({ defaultPreset: "vercel" })] : []),
+    ...(command === "build" ? [nitro({ defaultPreset: "node-server" })] : []),
     viteReact(),
   ],
 }));

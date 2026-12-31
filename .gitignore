@@ -34,6 +34,9 @@ coverage/
 # Vercel
 .vercel/
 
+# Local Google Cloud / Firebase project binding
+.firebaserc
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json

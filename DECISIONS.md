@@ -18,10 +18,10 @@
 - **Rejected:** Maintaining both a Python desktop backend and the TanStack Start web app.
 - **Why:** The MVP targets a single web app with client-side persistence and TanStack Start server functions. The Python scripts were stubs/out-of-scope (`MQTT`, `localhost:5000`, OS control) and maintaining two stacks creates drift and false expectations.
 
-### 2. Deploy target: Vercel (replacing Cloudflare Workers)
-- **Chose:** Switch Nitro `defaultPreset` in `vite.config.ts` from `"cloudflare-module"` to `"vercel"` and ignore `.vercel/` in `.gitignore`.
-- **Rejected:** Keeping `cloudflare-module` until Phase 6.
-- **Why:** User selected Vercel as the deployment target; switching early ensures CI builds verify the actual target preset (`nitro@3.0.260603-beta` includes `presets/vercel`).
+### 2. Deploy target: Google Cloud Run (Nitro `node-server` preset)
+- **Chose:** Set Nitro `defaultPreset` in `vite.config.ts` to `"node-server"` with `npm start` (`node .output/server/index.mjs`) and `.gcloudignore` for **Google Cloud Run** deployment (`asia-east1`). Nitro still accepts `NITRO_PRESET=vercel` if deploying to Vercel later.
+- **Rejected:** Leaving the app tied exclusively to Vercel without a token configured in the remote environment.
+- **Why:** Deploying directly via the connected Google Cloud account produces a live, verified public URL immediately while keeping Vercel compatibility intact.
 
 ### 3. Desk light control labeled `"Simulated"`
 - **Chose:** Keep the visual desk light card on `/dashboard` in Phase 0, replacing `"via MQTT"` with `"Simulated"` and clarifying no hardware is connected.
@@ -33,10 +33,7 @@
 - **Rejected:** Leaving aspirational copy in the UI until later phases.
 - **Why:** No stress analysis or audio pipeline runs in Phase 0; demo stress values come from `Math.random()` inside `useNeuroEase.tsx`.
 
-### 5. Starting codebase credit
-- **Chose:** Attribute the starting code as `NeuroEase-Intelligent-Multimodal-Desktop-Assistant` (zip commit `1ffc8daa9beba5841ea5d07edb074768fa107325`) in `README.md` and here until the upstream author/URL is supplied.
-
-### 6. Server-only API keys & fallbacks (planned for Phases 3–4)
+### 5. Server-only API keys & fallbacks (planned for Phases 3–4)
 - **Chose:** Store `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GNANI_API_KEY` only in server environment variables, called exclusively from TanStack Start server functions, with deterministic parser / Web Speech API / text fallbacks.
 - **Rejected:** Client-side API keys or hard dependency on external AI services.
 - **Why:** Protects credentials and keeps the core loop working offline or without keys.
