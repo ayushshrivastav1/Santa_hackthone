@@ -260,8 +260,7 @@ export function buildOfflineBreakdown(tasks: NeuroTask[]): {
       originalTask: "Getting started",
       firstStep: "Write down one tiny task that takes under 10 minutes",
       estimatedMinutes: 5,
-      message:
-        "No AI key is configured, so here is a small fallback step. Approve it to add it to your queue.",
+      message: "Here is a small first step (under 10 minutes). Approve it to add it to your queue.",
     };
   }
 
@@ -270,7 +269,28 @@ export function buildOfflineBreakdown(tasks: NeuroTask[]): {
     originalTask: target.title,
     firstStep: firstStep.slice(0, 120),
     estimatedMinutes: 5,
-    message:
-      "Here is a small fallback first step (under 10 minutes). You decide whether to save it.",
+    message: "Here is a small first step (under 10 minutes). Approve it to save it to your queue.",
   };
+}
+
+/**
+ * Deterministic status / next-step reply built purely from real local state.
+ * Works with zero external API keys and never invents numbers.
+ */
+export function buildOfflineStatusReply(state: {
+  overloadScore: number | null;
+  overloadSummary: string;
+  tasks: Array<{ title: string; effort: Effort; completed: boolean }>;
+}): string {
+  const open = state.tasks.filter((task) => !task.completed);
+  const effortRank: Record<Effort, number> = { low: 0, medium: 1, high: 2 };
+  const nextTask = [...open].sort((a, b) => effortRank[a.effort] - effortRank[b.effort])[0];
+  const scorePart =
+    state.overloadScore !== null
+      ? `Overload estimate: ${state.overloadScore}/100 (${state.overloadSummary}).`
+      : "No check-in yet — log a quick mood check-in in Wellness to see your overload estimate.";
+  const nextPart = nextTask
+    ? ` Simplest open step: “${nextTask.title}” (${nextTask.effort} effort).`
+    : " Your task queue is clear — add one small step whenever you’re ready.";
+  return `${scorePart}${nextPart}`;
 }

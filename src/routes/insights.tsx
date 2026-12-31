@@ -96,9 +96,9 @@ function InsightsPage() {
           tone="lavender"
         />
         <MetricTile
-          label="Latest check-in"
+          label="Overload estimate"
           value={stress !== null ? `${stress}/100` : "—"}
-          detail={stress !== null ? level : "no check-in"}
+          detail={stress !== null ? `${level} · estimate only` : "no check-in"}
           icon={Activity}
           tone="coral"
         />

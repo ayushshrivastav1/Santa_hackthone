@@ -163,12 +163,19 @@ export function GestureCamera({
         rafRef.current = window.requestAnimationFrame(loop);
       };
       rafRef.current = window.requestAnimationFrame(loop);
-    } catch {
+    } catch (error) {
       stopCamera();
       setStatus("error");
-      setMessage(
-        "Could not start hand-sign camera (permission denied or model offline). Use buttons or voice instead.",
-      );
+      const name = error instanceof Error ? error.name : "";
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setMessage("No camera detected on this device. Use buttons or voice instead.");
+      } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMessage("Camera permission denied. Allow camera access or use buttons instead.");
+      } else {
+        setMessage(
+          "Hand-sign model couldn’t load (network offline or blocked). Use buttons or voice instead.",
+        );
+      }
     }
   };
 

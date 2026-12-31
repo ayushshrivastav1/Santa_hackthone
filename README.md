@@ -2,7 +2,7 @@
 
 **A calm, stress-aware, hands-free productivity assistant built for the moments when ordinary to-do apps feel like too much.**
 
-- **Live app:** https://neuroease-7ims64cndq-de.a.run.app
+- **Live app:** https://santa-hackthone.cloud.run (Cloud Run fallback: https://neuroease-7ims64cndq-de.a.run.app)
 - **Repository:** https://github.com/ayushshrivastav1/Santa_hackthone
 - **CI status:** Automated GitHub Actions workflow (`npm ci`, lint, typecheck, tests, build)
 
@@ -136,4 +136,5 @@ Optional server environment variables (see `.env.example`; the app works cleanly
 ## Deployment
 
 - **Google Cloud Run (current live host):** Nitro `node-server` preset produces a self-contained `12 MB` `.output/` server listening on `$PORT` (`npm start`). Deployed in `asia-east1` with `--no-build --base-image=nodejs22 --run-upload`.
+- **Netlify compatible:** `netlify.toml` is preconfigured (`npm run build`, publish `dist`). Nitro auto-detects Netlify (`preset: netlify`) so you can attach `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GNANI_API_KEY` directly in Netlify environment variables.
 - **Vercel compatible:** set `NITRO_PRESET=vercel` before `npm run build` to emit `.vercel/output/`.

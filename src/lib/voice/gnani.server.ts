@@ -86,7 +86,7 @@ export async function transcribeWithGnani(
       transcript: "",
       source: "unavailable",
       fallbackReason: "missing_key",
-      message: "Gnani key not configured; using browser voice fallback.",
+      message: "Using browser voice fallback.",
     };
   }
 
@@ -130,7 +130,7 @@ export async function transcribeWithGnani(
         transcript: "",
         source: "unavailable",
         fallbackReason: "rate_limited",
-        message: "Voice service is busy (429). Falling back to browser speech or text.",
+        message: "Voice service is busy (HTTP 429). Falling back to browser speech or text.",
       };
     }
     if (response.status === 403 || response.status === 401) {
@@ -139,7 +139,7 @@ export async function transcribeWithGnani(
         transcript: "",
         source: "unavailable",
         fallbackReason: "forbidden",
-        message: "Gnani API key or credits rejected (403). Falling back to browser speech or text.",
+        message: `Gnani voice isn’t active right now (HTTP ${response.status}). Falling back to browser speech or text.`,
       };
     }
     if (!response.ok) {

@@ -31,8 +31,9 @@ coverage/
 .wrangler/
 .dev.vars
 
-# Vercel
+# Vercel / Netlify
 .vercel/
+.netlify/
 
 # Local Google Cloud / Firebase project binding
 .firebaserc

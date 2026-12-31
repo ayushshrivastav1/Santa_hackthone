@@ -1,4 +1,9 @@
-import { buildOfflineBreakdown, parseIntent, type ParsedIntent } from "@/lib/agent/intents";
+import {
+  buildOfflineBreakdown,
+  buildOfflineStatusReply,
+  parseIntent,
+  type ParsedIntent,
+} from "@/lib/agent/intents";
 import { detectSelfHarmRisk, getSelfHarmReply } from "@/lib/agent/safety";
 import { askSunbeamServerFn } from "@/lib/agent/sunbeam-fn";
 import {
@@ -134,8 +139,33 @@ export async function runCommandPipeline(
       };
     }
 
+    if (
+      /\b(status|score|how\s+am\s+i|what\s+should\s+i|next\s+step|kitna\s+hai|stress|overload|summary|recap)\b/.test(
+        lower,
+      )
+    ) {
+      const reply = buildOfflineStatusReply({
+        overloadScore: state.overloadScore,
+        overloadSummary: state.overloadSummary,
+        tasks: state.tasks,
+      });
+      return {
+        kind: "agent",
+        response: {
+          source: "fallback",
+          reply,
+          actions: [],
+          pendingBreakdown: null,
+          iterations: 0,
+        },
+        reply,
+        actions: [],
+        pendingBreakdown: null,
+      };
+    }
+
     const reply =
-      "Offline fallback active. Try “add task call mom”, “pandrah minute focus shuru karo”, “take a break”, or “open insights”.";
+      "Quick mode is active. Try “add task call mom”, “pandrah minute focus shuru karo”, “give me something small”, “how am I doing”, or “open insights”.";
     return {
       kind: "agent",
       response: {

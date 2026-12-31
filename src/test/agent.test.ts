@@ -196,6 +196,18 @@ describe("Phase 3 tool safety and Gemini loop", () => {
     expect(res.pendingBreakdown).not.toBeNull();
   });
 
+  it("fails fast on 400/401 auth errors without retrying and answers status queries", async () => {
+    const fetchMock = vi.fn(async () => new Response("bad key", { status: 400 }));
+    const res = await runSunbeamAgent(
+      { message: "how am I doing right now?", state: baseState },
+      { apiKey: "bad-key", fetchImpl: fetchMock as unknown as typeof fetch },
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(res.source).toBe("fallback");
+    expect(res.reply).toContain("67/100");
+    expect(res.reply).toContain("Gemini key isn’t accepted");
+  });
+
   it("stops after MAX_AGENT_ITERATIONS (4) even if model keeps calling tools", async () => {
     const fetchMock = vi.fn(
       async () =>

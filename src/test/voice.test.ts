@@ -95,11 +95,19 @@ describe("Phase 4 Gnani STT & TTS server client", () => {
     });
     expect(r429.fallbackReason).toBe("rate_limited");
 
+    const r401 = await transcribeWithGnani(sampleWavBase64, {
+      apiKey: "k",
+      fetchImpl: vi.fn(async () => new Response("", { status: 401 })) as unknown as typeof fetch,
+    });
+    expect(r401.fallbackReason).toBe("forbidden");
+    expect(r401.message).toContain("HTTP 401");
+
     const r403 = await transcribeWithGnani(sampleWavBase64, {
       apiKey: "k",
       fetchImpl: vi.fn(async () => new Response("", { status: 403 })) as unknown as typeof fetch,
     });
     expect(r403.fallbackReason).toBe("forbidden");
+    expect(r403.message).toContain("HTTP 403");
 
     const empty = await transcribeWithGnani(sampleWavBase64, {
       apiKey: "k",

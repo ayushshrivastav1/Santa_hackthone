@@ -1,4 +1,4 @@
-import { buildOfflineBreakdown, parseIntent } from "@/lib/agent/intents";
+import { buildOfflineBreakdown, buildOfflineStatusReply, parseIntent } from "@/lib/agent/intents";
 import { detectSelfHarmRisk, getSelfHarmReply } from "@/lib/agent/safety";
 import {
   AgentRequestSchema,
@@ -103,15 +103,41 @@ function buildFallbackResponse(request: AgentRequest, reason?: string): AgentRes
     };
   }
 
+  if (
+    /\b(status|score|how\s+am\s+i|what\s+should\s+i|next\s+step|kitna\s+hai|stress|overload|summary|recap)\b/.test(
+      lower,
+    )
+  ) {
+    const summaryReply = buildOfflineStatusReply({
+      overloadScore: request.state.overloadScore,
+      overloadSummary: request.state.overloadSummary,
+      tasks: request.state.tasks,
+    });
+    return {
+      source: "fallback",
+      reply: reason ? `${reason} ${summaryReply}` : summaryReply,
+      actions: [],
+      pendingBreakdown: null,
+      iterations: 0,
+    };
+  }
+
   return {
     source: "fallback",
     reply: reason
-      ? `${reason} Try a quick command like “add task call mom”, “15 minute focus”, or “open insights”.`
-      : "AI helper is not configured right now. Try “add task call mom”, “pandrah minute focus shuru karo”, “take a break”, or “open insights”.",
+      ? `${reason} Try “add task call mom”, “15 minute focus”, “how am I doing”, or “open insights”.`
+      : "Quick mode is active. Try “add task call mom”, “pandrah minute focus shuru karo”, “give me something small”, “how am I doing”, or “open insights”.",
     actions: [],
     pendingBreakdown: null,
     iterations: 0,
   };
+}
+
+class GeminiHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Gemini HTTP ${status}`);
+    this.name = "GeminiHttpError";
+  }
 }
 
 async function fetchGeminiOnce(
@@ -148,15 +174,20 @@ async function callGeminiWithRetry(
     try {
       const response = await fetchGeminiOnce(url, apiKey, body, fetchImpl);
       if (!response.ok) {
+        const err = new GeminiHttpError(response.status);
+        // Fail fast on 4xx client/auth errors; only retry transient 5xx responses.
         if (response.status >= 500 && attempt === 0) {
-          lastError = new Error(`Gemini HTTP ${response.status}`);
+          lastError = err;
           continue;
         }
-        throw new Error(`Gemini HTTP ${response.status}`);
+        throw err;
       }
       return (await response.json()) as GeminiResponsePayload;
     } catch (error) {
       lastError = error;
+      if (error instanceof GeminiHttpError && error.status < 500) {
+        throw error;
+      }
       if (attempt === 0) continue;
     }
   }
@@ -345,7 +376,12 @@ export async function runSunbeamAgent(
       pendingBreakdown,
       iterations,
     };
-  } catch {
-    return buildFallbackResponse(request, "Sunbeam AI is temporarily unreachable.");
+  } catch (error) {
+    const reason =
+      error instanceof GeminiHttpError &&
+      (error.status === 400 || error.status === 401 || error.status === 403)
+        ? "Sunbeam quick mode is active (Gemini key isn’t accepted right now)."
+        : "Sunbeam quick mode is active (AI temporarily unreachable).";
+    return buildFallbackResponse(request, reason);
   }
 }

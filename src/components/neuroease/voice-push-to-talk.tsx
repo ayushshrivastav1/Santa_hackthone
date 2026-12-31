@@ -245,10 +245,17 @@ export function VoicePushToTalk({
           stopRecording();
         }
       }, 250);
-    } catch {
+    } catch (error) {
       inFlightRef.current = false;
       setPhase("idle");
-      setStatusMessage("Microphone permission denied. Type your command below instead.");
+      const name = error instanceof Error ? error.name : "";
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setStatusMessage("No microphone found. Type your command below instead.");
+      } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setStatusMessage("Microphone permission denied. Type your command below instead.");
+      } else {
+        setStatusMessage("Microphone unavailable. Type your command below instead.");
+      }
     }
   };
 

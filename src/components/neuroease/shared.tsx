@@ -335,7 +335,7 @@ const stressCopy: Record<StressLevel, string> = {
 
 export function StressGauge({ value, level }: { value: number | null; level: StressLevel }) {
   const hasValue = value !== null;
-  const dashLength = hasValue ? Math.max(0, Math.min(100, value)) * 2.45 : 0;
+  const dashLength = hasValue ? Math.max(0, Math.min(100, value)) * 2.51 : 0;
   return (
     <div
       className="flex flex-col items-center justify-center"
@@ -346,13 +346,9 @@ export function StressGauge({ value, level }: { value: number | null; level: Str
           : "No check-in yet"
       }
     >
-      <svg
-        viewBox="0 0 200 128"
-        className="h-32 w-full max-w-[220px] overflow-visible"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 200 128" className="h-32 w-full max-w-[220px]" aria-hidden="true">
         <path
-          d="M20 110 A80 80 0 0 0 180 110"
+          d="M20 110 A80 80 0 0 1 180 110"
           fill="none"
           stroke="var(--color-muted)"
           strokeWidth="15"
@@ -360,7 +356,7 @@ export function StressGauge({ value, level }: { value: number | null; level: Str
         />
         {hasValue ? (
           <path
-            d="M20 110 A80 80 0 0 0 180 110"
+            d="M20 110 A80 80 0 0 1 180 110"
             fill="none"
             className={`stress-stroke-${level}`}
             strokeWidth="15"
@@ -384,7 +380,7 @@ export function StressGauge({ value, level }: { value: number | null; level: Str
         </text>
       </svg>
       <p
-        className={`-mt-1 rounded-full px-3 py-1 text-xs font-semibold ${hasValue ? `stress-badge-${level}` : "bg-muted text-muted-foreground"}`}
+        className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${hasValue ? `stress-badge-${level}` : "bg-muted text-muted-foreground"}`}
       >
         {hasValue ? stressCopy[level] : "Check in to start"}
       </p>

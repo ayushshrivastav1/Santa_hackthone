@@ -165,7 +165,7 @@ export function HelpCompanion() {
           id: userMsgId + 1,
           sender: "buddy",
           text: result.reply,
-          badge: result.response.source === "gemini" ? "Sunbeam AI" : "Offline fallback",
+          badge: result.response.source === "gemini" ? "Sunbeam AI" : "Quick mode",
         },
       ]);
     } finally {
