@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity,
@@ -53,6 +53,16 @@ const effortTone: Record<Effort, string> = {
   high: "bg-coral/25 text-foreground",
 };
 
+function getLocalGreeting(now: Date): { eyebrow: string; title: string } {
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(now);
+  const hour = now.getHours();
+  const timeOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  return {
+    eyebrow: `${weekday}, your pace`,
+    title: `Good ${timeOfDay}, Ayush`,
+  };
+}
+
 function Dashboard() {
   const {
     stress,
@@ -74,7 +84,12 @@ function Dashboard() {
   } = useNeuroEase();
   const [taskTitle, setTaskTitle] = useState("");
   const [taskEffort, setTaskEffort] = useState<Effort>("medium");
+  const [greeting, setGreeting] = useState({ eyebrow: "Your pace", title: "Welcome, Ayush" });
   const orderedTasks = sortTasksForEnergy(tasks, level);
+
+  useEffect(() => {
+    setGreeting(getLocalGreeting(new Date()));
+  }, []);
 
   const submitTask = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -86,8 +101,8 @@ function Dashboard() {
   return (
     <div>
       <PageHeading
-        eyebrow="Tuesday, your pace"
-        title="Good morning, Manasvi"
+        eyebrow={greeting.eyebrow}
+        title={greeting.title}
         description="Your day is moving at a steady rhythm. Here’s what’s happening right now."
         icon={Sun}
         tone="sunshine"
@@ -101,7 +116,7 @@ function Dashboard() {
       <section className="mb-4 grid gap-4 xl:grid-cols-12" aria-label="Today's wellness overview">
         <Panel
           title="Stress check-in"
-          description="Live reading from your NeuroEase engine"
+          description="Simulated demo reading (not a real measurement)"
           className="xl:col-span-5"
         >
           <div className="flex flex-col items-center justify-between gap-5 sm:flex-row sm:items-center">
@@ -413,7 +428,7 @@ function Dashboard() {
 
           <Panel
             title="Smart environment"
-            description="Soft light follows your energy."
+            description="Visual preview only (no hardware connected)."
             className="xl:col-span-1"
           >
             <div className="flex items-center justify-between gap-3 rounded-xl border border-sunshine/40 bg-sunshine/16 p-3">
@@ -436,7 +451,7 @@ function Dashboard() {
                 </div>
               </div>
               <span className="rounded-full border border-border bg-card px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
-                via MQTT
+                Simulated
               </span>
             </div>
             <div className="mt-4">

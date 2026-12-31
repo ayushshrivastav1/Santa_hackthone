@@ -228,7 +228,7 @@ function WelcomePage() {
                 </Button>
               </div>
               <p className="mt-5 text-xs font-medium text-foreground/80">
-                Private by design · Stress analysis stays on this device
+                Demo preview · No live stress analysis yet; preferences stay in this browser
               </p>
             </div>
           </div>
@@ -363,7 +363,7 @@ function WelcomePage() {
 
       <footer className="flex min-h-14 flex-col justify-center gap-1 border-t border-border/70 px-5 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
         <span>NeuroEase is ready when you are.</span>
-        <span>Stress analysis runs on-device. No audio is stored.</span>
+        <span>Prototype build: readings shown in the dashboard are simulated demo data.</span>
       </footer>
     </div>
   );

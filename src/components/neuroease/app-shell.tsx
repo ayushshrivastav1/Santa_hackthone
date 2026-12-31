@@ -176,13 +176,13 @@ export function AppShell() {
                     space
                   </p>
                   <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
-                    Insights stay on-device.
+                    Demo mode · No cloud sync.
                   </p>
                 </div>
               </div>
             </div>
           ) : (
-            <span className="sr-only">Stress insights stay on this device.</span>
+            <span className="sr-only">Demo mode; no data leaves this browser.</span>
           )}
           <Button
             variant="ghost"

@@ -270,8 +270,8 @@ function SettingsPage() {
           </Panel>
 
           <Panel
-            title="Privacy on this device"
-            description="Stress analysis runs on-device. No audio is stored. When connected, only stress readings, controls, and task changes are sent to the NeuroEase engine."
+            title="Privacy in this prototype"
+            description="Current stress readings are simulated demo data. No live biometric analysis or audio recording runs in this build, and saved preferences stay in this browser."
           >
             <div className="mb-4 flex items-start gap-3 rounded-xl border border-mint/45 bg-mint/18 p-3">
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-positive" aria-hidden="true" />

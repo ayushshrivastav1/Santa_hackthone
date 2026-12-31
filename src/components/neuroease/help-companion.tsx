@@ -14,7 +14,12 @@ import { Input } from "@/components/ui/input";
 import { useNeuroEase } from "@/hooks/useNeuroEase";
 
 type HelpPath = "/dashboard" | "/focus" | "/wellness" | "/controls" | "/settings";
-type HelpMessage = { id: number; sender: "you" | "buddy"; text: string; link?: { to: HelpPath; label: string } };
+type HelpMessage = {
+  id: number;
+  sender: "you" | "buddy";
+  text: string;
+  link?: { to: HelpPath; label: string };
+};
 
 const welcomeMessage: HelpMessage = {
   id: 0,
@@ -25,7 +30,12 @@ const welcomeMessage: HelpMessage = {
 function makeAnswer(question: string): Omit<HelpMessage, "id" | "sender"> {
   const text = question.toLowerCase();
 
-  if (text.includes("stress") || text.includes("calm") || text.includes("panic") || text.includes("overwhelm")) {
+  if (
+    text.includes("stress") ||
+    text.includes("calm") ||
+    text.includes("panic") ||
+    text.includes("overwhelm")
+  ) {
     return {
       text: "Let’s make a little room to breathe. I’ve opened Calm Mode for you. You can also pick a gentle exercise whenever you’re ready.",
       link: { to: "/wellness", label: "Find a gentle exercise" },
@@ -37,19 +47,35 @@ function makeAnswer(question: string): Omit<HelpMessage, "id" | "sender"> {
       link: { to: "/focus", label: "Open the focus timer" },
     };
   }
-  if (text.includes("breath") || text.includes("wellness") || text.includes("exercise") || text.includes("stretch")) {
+  if (
+    text.includes("breath") ||
+    text.includes("wellness") ||
+    text.includes("exercise") ||
+    text.includes("stretch")
+  ) {
     return {
       text: "There are short breathing, grounding, and stretching activities to choose from. Go at your own pace and stop whenever you need.",
       link: { to: "/wellness", label: "Browse gentle exercises" },
     };
   }
-  if (text.includes("font") || text.includes("text") || text.includes("contrast") || text.includes("accessib") || text.includes("motion")) {
+  if (
+    text.includes("font") ||
+    text.includes("text") ||
+    text.includes("contrast") ||
+    text.includes("accessib") ||
+    text.includes("motion")
+  ) {
     return {
       text: "You can make text larger, turn on stronger contrast, pick a dyslexia-friendly typeface, or reduce movement in Settings.",
       link: { to: "/settings", label: "Open accessibility settings" },
     };
   }
-  if (text.includes("voice") || text.includes("gesture") || text.includes("command") || text.includes("control")) {
+  if (
+    text.includes("voice") ||
+    text.includes("gesture") ||
+    text.includes("command") ||
+    text.includes("control")
+  ) {
     return {
       text: "Hands-free controls can be paused at any time. You can also try a sample command without connecting a microphone.",
       link: { to: "/controls", label: "See hands-free controls" },
@@ -82,7 +108,12 @@ export function HelpCompanion() {
     if (!cleanQuestion) return;
 
     const answer = makeAnswer(cleanQuestion);
-    if (cleanQuestion.toLowerCase().includes("stress") || cleanQuestion.toLowerCase().includes("panic") || cleanQuestion.toLowerCase().includes("overwhelm") || cleanQuestion.toLowerCase().includes("calm")) {
+    if (
+      cleanQuestion.toLowerCase().includes("stress") ||
+      cleanQuestion.toLowerCase().includes("panic") ||
+      cleanQuestion.toLowerCase().includes("overwhelm") ||
+      cleanQuestion.toLowerCase().includes("calm")
+    ) {
       setMode("calm");
     }
 
@@ -114,33 +145,69 @@ export function HelpCompanion() {
         aria-label="Open Sunbeam, the NeuroEase help assistant"
         title="Open Sunbeam, the NeuroEase help assistant"
       >
-        <img src="/neuroease-sunbeam-buddy.png" alt="" className="size-full rounded-full object-cover" />
+        <img
+          src="/neuroease-sunbeam-buddy.png"
+          alt=""
+          className="size-full rounded-full object-cover"
+        />
       </Button>
 
       <Dialog open={open} onOpenChange={closeHelp}>
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl border-2 border-sunshine/70 p-0 shadow-xl">
           <DialogHeader className="shrink-0 border-b border-border bg-sunshine/25 p-5 pr-14">
             <div className="flex items-center gap-3">
-              <img src="/neuroease-sunbeam-buddy.png" alt="" className="size-14 shrink-0 rounded-full bg-background object-cover" />
+              <img
+                src="/neuroease-sunbeam-buddy.png"
+                alt=""
+                className="size-14 shrink-0 rounded-full bg-background object-cover"
+              />
               <div>
-                <DialogTitle className="flex items-center gap-2 text-xl">Sunbeam <Sparkles className="size-5 text-coral" aria-hidden="true" /></DialogTitle>
-                <DialogDescription className="mt-1 leading-5">A friendly NeuroEase helper</DialogDescription>
+                <DialogTitle className="flex items-center gap-2 text-xl">
+                  Sunbeam <Sparkles className="size-5 text-coral" aria-hidden="true" />
+                </DialogTitle>
+                <DialogDescription className="mt-1 leading-5">
+                  A friendly NeuroEase helper
+                </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" role="log" aria-label="Conversation with Sunbeam" aria-live="polite" aria-relevant="additions">
+          <div
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+            role="log"
+            aria-label="Conversation with Sunbeam"
+            aria-live="polite"
+            aria-relevant="additions"
+          >
             {messages.map((message) => (
-              <div key={message.id} className={`max-w-[92%] rounded-lg p-3 ${message.sender === "you" ? "ml-auto bg-sunshine/50 text-foreground" : "mr-auto bg-mint/35 text-foreground"}`}>
+              <div
+                key={message.id}
+                className={`max-w-[92%] rounded-lg p-3 ${message.sender === "you" ? "ml-auto bg-sunshine/50 text-foreground" : "mr-auto bg-mint/35 text-foreground"}`}
+              >
                 <p className="text-sm leading-6">{message.text}</p>
                 {message.sender === "buddy" && settings.voiceFeedback ? (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => readAloud(message.text)} className="mt-1 min-h-11 px-2 text-sm" aria-label="Read Sunbeam’s reply aloud">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => readAloud(message.text)}
+                    className="mt-1 min-h-11 px-2 text-sm"
+                    aria-label="Read Sunbeam’s reply aloud"
+                  >
                     <Volume2 className="size-5" aria-hidden="true" /> Read aloud
                   </Button>
                 ) : null}
                 {message.link ? (
-                  <Button type="button" asChild size="sm" variant="secondary" className="mt-2 min-h-11 whitespace-normal text-left">
-                    <Link to={message.link.to} onClick={() => closeHelp(false)}>{message.link.label}</Link>
+                  <Button
+                    type="button"
+                    asChild
+                    size="sm"
+                    variant="secondary"
+                    className="mt-2 min-h-11 whitespace-normal text-left"
+                  >
+                    <Link to={message.link.to} onClick={() => closeHelp(false)}>
+                      {message.link.label}
+                    </Link>
                   </Button>
                 ) : null}
               </div>
@@ -151,22 +218,48 @@ export function HelpCompanion() {
             <div className="mb-3 flex flex-wrap gap-2" aria-label="Suggested questions">
               {[
                 { label: "Start a timer", question: "Can you help me start a focus timer?" },
-                { label: "Find a breathing exercise", question: "Where can I find a breathing exercise?" },
+                {
+                  label: "Find a breathing exercise",
+                  question: "Where can I find a breathing exercise?",
+                },
                 { label: "Make text larger", question: "How can I make the text larger?" },
               ].map((suggestion) => (
-                <Button key={suggestion.label} type="button" size="sm" variant="outline" onClick={() => ask(suggestion.question)} className="min-h-11 rounded-full border-sky/70 bg-sky/15 px-3 text-sm hover:bg-sky/25">
+                <Button
+                  key={suggestion.label}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => ask(suggestion.question)}
+                  className="min-h-11 rounded-full border-sky/70 bg-sky/15 px-3 text-sm hover:bg-sky/25"
+                >
                   {suggestion.label}
                 </Button>
               ))}
             </div>
             <form onSubmit={submit} className="flex items-center gap-2">
-              <label htmlFor="sunbeam-message" className="sr-only">Ask Sunbeam a question</label>
-              <Input id="sunbeam-message" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="What would help right now?" className="min-h-12 flex-1 text-base" />
-              <Button type="submit" size="icon" className="min-h-12 min-w-12 rounded-full bg-coral text-accent-foreground hover:bg-coral/90" aria-label="Send question to Sunbeam" disabled={!draft.trim()}>
+              <label htmlFor="sunbeam-message" className="sr-only">
+                Ask Sunbeam a question
+              </label>
+              <Input
+                id="sunbeam-message"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="What would help right now?"
+                className="min-h-12 flex-1 text-base"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                className="min-h-12 min-w-12 rounded-full bg-coral text-accent-foreground hover:bg-coral/90"
+                aria-label="Send question to Sunbeam"
+                disabled={!draft.trim()}
+              >
                 <Send className="size-5" aria-hidden="true" />
               </Button>
             </form>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">Your messages aren’t saved. Sunbeam provides workspace guidance, not health advice.</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Your messages aren’t saved. Sunbeam provides workspace guidance, not health advice.
+            </p>
           </div>
         </DialogContent>
       </Dialog>

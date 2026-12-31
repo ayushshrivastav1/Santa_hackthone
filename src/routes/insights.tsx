@@ -137,7 +137,7 @@ function InsightsPage() {
 
         <Panel
           title="Current check-in"
-          description="Your latest reading from the local engine."
+          description="Simulated demo reading (not a real measurement)."
           className="lg:col-span-5"
         >
           <div className="flex flex-col items-center gap-4 py-3 sm:flex-row sm:justify-around">
@@ -179,8 +179,8 @@ function InsightsPage() {
           </div>
         )}
         <p className="mt-4 text-xs leading-5 text-muted-foreground" role="status">
-          {isConnected ? "Connected engine" : "Demo data"} · Stress analysis runs on this device; no
-          audio is stored.
+          {isConnected ? "Connected engine" : "Demo data"} · No live stress analysis or audio
+          recording is active in this build.
         </p>
       </Panel>
     </div>

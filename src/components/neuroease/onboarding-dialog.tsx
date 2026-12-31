@@ -62,7 +62,8 @@ export function OnboardingDialog() {
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-5 rounded-xl border border-sunshine/45 bg-sunshine/20 p-4 text-sm leading-6 text-foreground">
-                Your dashboard starts with demo activity until your local NeuroEase engine connects.
+                Your dashboard currently starts with simulated demo data while real local storage is
+                built in the next phase.
               </div>
             </>
           ) : null}
@@ -75,8 +76,8 @@ export function OnboardingDialog() {
               <DialogHeader className="text-left">
                 <DialogTitle className="text-2xl">Your camera and microphone</DialogTitle>
                 <DialogDescription className="mt-2 text-sm leading-6">
-                  Camera and microphone access are only used when you connect the local engine and
-                  choose to enable them. You can pause controls at any time.
+                  Camera and microphone input are not active yet in this build. When added, they
+                  will only run when you explicitly turn them on, and you can stop them at any time.
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -84,14 +85,14 @@ export function OnboardingDialog() {
                   <Hand className="mb-3 size-5 text-calm" aria-hidden="true" />
                   <p className="font-medium">Hand gestures</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Move, click, and scroll without a mouse.
+                    Planned: simple hand signs to start, pause, or stop.
                   </p>
                 </div>
                 <div className="rounded-xl border border-mint/55 bg-mint/20 p-4">
                   <Mic className="mb-3 size-5 text-positive" aria-hidden="true" />
                   <p className="font-medium">Voice commands</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Audio is not stored by NeuroEase.
+                    Planned: voice commands (not active in this build).
                   </p>
                 </div>
               </div>

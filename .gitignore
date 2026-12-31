@@ -31,6 +31,9 @@ coverage/
 .wrangler/
 .dev.vars
 
+# Vercel
+.vercel/
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json
