@@ -5,10 +5,12 @@ import { Hand, Mic, ShieldAlert, Sparkles, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GestureCamera } from "@/components/neuroease/gesture-camera";
 import { IllustratedBanner, PageHeading, Panel } from "@/components/neuroease/shared";
 import { VoicePushToTalk } from "@/components/neuroease/voice-push-to-talk";
 import { useNeuroEase } from "@/hooks/useNeuroEase";
 import { runCommandPipeline } from "@/lib/agent/pipeline";
+import type { HandSignAction } from "@/lib/engines/gestures";
 import { neuroEaseHead } from "@/lib/neuroease-seo";
 import { speakShortReply } from "@/lib/voice/client-tts";
 
@@ -187,19 +189,27 @@ function ControlsPage() {
             Uses Gnani Prisma v3.0 (transliterated Hinglish) with Web Speech &amp; text fallback.
           </p>
         </Panel>
-        <Panel title="Gesture input" description="Most recently detected">
-          <div
-            className="flex items-center gap-3 rounded-xl border border-sky/45 bg-sky/18 p-3.5"
-            role="status"
-            aria-live="polite"
-          >
-            <span className="flex size-9 items-center justify-center rounded-lg bg-sky/45 text-foreground">
-              <Hand className="size-4" aria-hidden="true" />
-            </span>
-            <span className="text-sm font-medium capitalize">
-              {emergencyStop ? "Paused" : gesture === "none" ? "Ready" : gesture}
-            </span>
-          </div>
+        <Panel title="Gesture input" description="On-device MediaPipe (video never leaves device)">
+          <GestureCamera
+            disabled={emergencyStop}
+            sensitivity={settings.gestureSensitivity}
+            onAction={(handAction: HandSignAction) => {
+              if (handAction === "start_timer") {
+                startShortFocus(10);
+                logCommand("Thumb up (hand sign)", "start_focus", "Started a 10-minute timer.");
+              } else if (handAction === "pause_timer") {
+                pauseFocusTimer();
+                logCommand("Open palm (hand sign)", "pause_focus", "Paused the focus timer.");
+              } else if (handAction === "emergency_stop") {
+                if (!emergencyStop) toggleEmergencyStop();
+                logCommand(
+                  "Closed fist (1.5s hand sign)",
+                  "emergency_stop",
+                  "Emergency stop engaged. Mic and camera released.",
+                );
+              }
+            }}
+          />
         </Panel>
         <Panel title="Last command" description="Most recent response">
           <div className="flex items-center gap-3 rounded-xl border border-sunshine/45 bg-sunshine/18 p-3.5">
