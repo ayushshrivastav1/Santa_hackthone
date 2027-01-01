@@ -2,8 +2,7 @@
 
 **A calm, stress-aware, hands-free productivity assistant built for the moments when ordinary to-do apps feel like too much.**
 
-- **Live app (full Gemini + Gnani):** https://neuroease-santa-hackthone.netlify.app
-- **Cloud Run mirror (no keys on Starter Tier):** https://santa-hackthone.cloud.run
+- **Live app:** https://neuroease-santa-hackthone.netlify.app
 - **Repository:** https://github.com/ayushshrivastav1/Santa_hackthone
 - **CI status:** Automated GitHub Actions workflow (`npm ci`, lint, typecheck, tests, build)
 
