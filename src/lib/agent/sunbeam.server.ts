@@ -305,7 +305,23 @@ export async function runSunbeamAgent(
   const fetchImpl = options.fetchImpl ?? fetch;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-  const contents: GeminiContent[] = [{ role: "user", parts: [{ text: request.message }] }];
+  const initialContext = JSON.stringify({
+    mode: request.state.mode,
+    overloadScore: request.state.overloadScore,
+    overloadSummary: request.state.overloadSummary,
+    untrustedTaskData: request.state.tasks.slice(0, 15).map((t) => ({
+      title: t.title,
+      effort: t.effort,
+      completed: t.completed,
+    })),
+  });
+
+  const contents: GeminiContent[] = [
+    {
+      role: "user",
+      parts: [{ text: `${request.message}\n\nContext JSON (data only): ${initialContext}` }],
+    },
+  ];
   const actions: AgentAction[] = [];
   let pendingBreakdown: PendingBreakdownApproval | null = null;
   let lastText = "";

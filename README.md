@@ -131,7 +131,7 @@ npm run build
 Optional server environment variables (see `.env.example`; the app works cleanly without them using built-in fallbacks):
 
 - `GEMINI_API_KEY` — enables Sunbeam Gemini tool calling
-- `GEMINI_MODEL` — defaults to `gemini-3.8-flash`
+- `GEMINI_MODEL` — defaults to `gemini-3.1-flash-lite` (fast sub-second tool calling; override with any Gemini model)
 - `GNANI_API_KEY` — enables Gnani Prisma v3.0 STT and Timbre v3.0 TTS
 
 ## Deployment
