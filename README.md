@@ -5,7 +5,7 @@
 | Quick Links | URL |
 |---|---|
 | **Live App** | https://neuroease-santa-hackthone.netlify.app |
-| **Video Demo (58s Walkthrough)** | [Watch `neuroease-live-demo.mp4`](https://github.com/ayushshrivastav1/Santa_hackthone/blob/main/docs/neuroease-live-demo.mp4) · [Direct Download](https://github.com/ayushshrivastav1/Santa_hackthone/raw/main/docs/neuroease-live-demo.mp4) |
+| **Video Demo** | [Watch on Google Drive](https://drive.google.com/file/d/1vh-C31sJ1yHF_TRsNuNzDVDMqMyT0qVu/view?usp=sharing) · [Repo Copy (`docs/neuroease-live-demo.mp4`)](https://github.com/ayushshrivastav1/Santa_hackthone/blob/main/docs/neuroease-live-demo.mp4) |
 | **Problem Statement** | [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) |
 | **Source Code** | https://github.com/ayushshrivastav1/Santa_hackthone |
 
@@ -31,11 +31,30 @@ flowchart LR
 
 ---
 
+## Impact & Benefits
+
+NeuroEase focuses on removing the friction that makes people stall—especially during stress, fatigue, or multitasking.
+
+| Impact Area | Practical Benefit |
+|---|---|
+| **Lower friction to start** | Replaces an intimidating backlog with **one unfinished low-effort task** and a gentle **10-minute focus** button in Calm Mode. |
+| **User stays in control** | Never hijacks the screen automatically—shows the exact reason behind an overload offer (e.g., *"You rated 1/5 and have 4 open tasks"*), offers a **10-minute snooze**, and puts **Approve & save** in front of AI task breakdowns. |
+| **Built for multilingual Indian users** | Understands natural mixed Hindi + English (Hinglish) voice and typed commands—including spoken number words like *"pandrah minute focus shuru karo"*—lowering the barrier for non-English-first users. |
+| **Safety-first mental wellness support** | Routes self-harm or crisis phrases directly to **Tele-MANAS `14416`** (`1800-891-4416`) and `112` **before** calling any AI model, both in Sunbeam and the CBT worksheet. |
+| **Accessible & hands-free** | Supports voice, on-device hand signs, hover read-aloud, text scaling, dyslexia-friendly typography, high contrast, color-blind-safe cues, and reduced motion—plus an instant **Emergency Stop** for mic and camera. |
+| **Reliable even without AI or internet** | Deterministic parser, local storage, breathing exercises, and **Quick mode** replies keep the core loop usable even if external API keys, mic, or webcam are unavailable. |
+| **Private & transparent** | No fake stress percentages, no hidden tracking, browser-local personal data, and instant **Clear all saved data**. |
+
+---
+
 ## Live Preview
 
-### Video Demo (58 seconds)
+### Video Demo
 
-**[Watch the full guided walkthrough (`docs/neuroease-live-demo.mp4`)](https://github.com/ayushshrivastav1/Santa_hackthone/blob/main/docs/neuroease-live-demo.mp4)** — covers landing reset, onboarding, task queue, wellness check-in, upward overload gauge & Calm Mode offer, 10-minute focus timer, Hands-Free Controls & Emergency Stop, Insights, and live Gemini **Sunbeam AI** task breakdown.
+- **[Watch the Demo on Google Drive](https://drive.google.com/file/d/1vh-C31sJ1yHF_TRsNuNzDVDMqMyT0qVu/view?usp=sharing)**
+- Backup copy in repo: [`docs/neuroease-live-demo.mp4`](https://github.com/ayushshrivastav1/Santa_hackthone/blob/main/docs/neuroease-live-demo.mp4)
+
+Covers the landing garden breathing reset, onboarding, effort-tagged tasks, wellness check-in, upward overload gauge & Calm Mode offer, 10-minute focus timer, Hands-Free Controls & Emergency Stop, Insights, and live Gemini **Sunbeam AI** task breakdown.
 
 ### Screenshots
 
@@ -84,6 +103,24 @@ flowchart LR
 - **Fast live AI & graceful fallbacks:** Sunbeam defaults to `gemini-3.1-flash-lite` (~0.5–1.5s tool calling) with a compact task context snapshot, fails fast on `4xx` errors, and switches cleanly to **Quick mode** (local breakdown + real-state status answers) if an API key is missing or unreachable.
 - **Voice & audio:** Push-to-talk encodes 16 kHz mono 16-bit PCM WAV in the browser, sends it server-side to Gnani Prisma v3.0, and plays short replies via cached Gnani Timbre v3.0 (`Shivani`, `hi-en`), falling back to browser Speech API / text input when needed.
 - **On-device hand signs:** `@mediapipe/tasks-vision@1.5.0` processes webcam frames strictly inside the browser with hold timers and a 2-second cooldown. Video never leaves the device.
+
+---
+
+## Tech Stack & Why We Chose It
+
+| Layer | Technology | Why We Chose It |
+|---|---|---|
+| **UI & Language** | **React 19** + **TypeScript (strict)** | Fast component model and strict type checking catch state, timer, and schema bugs before runtime. |
+| **Full-Stack Framework & Routing** | **TanStack Start** + **TanStack Router** | Type-safe file routing across all 7 screens plus built-in server functions (`createServerFn`) so API keys never leak to the browser. |
+| **Build & Server Runtime** | **Vite 8** + **Nitro 3** | One codebase compiles cleanly to **Netlify Functions** (`NITRO_PRESET=netlify`), **Node.js server** for Cloud Run (`node-server`), or **Vercel** (`vercel`). |
+| **Styling & Accessibility UI** | **Tailwind CSS v4** + **Radix UI** | Accessible keyboard/ARIA primitives (dialogs, switches, sliders, checkboxes) paired with lightweight CSS variables for themes, contrast, and typography scaling. |
+| **Client Storage & Validation** | **`localStorage` (`neuroease-state-v1`)** + **`zod` v4** | Zero-login, private, instant persistence that works offline; `zod` validates every load and migrates legacy keys safely without crashing. |
+| **AI Agent (Sunbeam)** | **Google Gemini (`gemini-3.1-flash-lite`)** | Benchmarked at ~0.5–1.5s live tool calling (vs. 146s default thinking timeout on `gemini-3.8-flash`), making task breakdowns feel snappy inside serverless limits while keeping a strict no-delete tool list and approval gate. |
+| **Voice Input & Output** | **Gnani Prisma v3.0 (STT)** + **Timbre v3.0 (TTS, `Shivani`)** + Web Audio 16 kHz WAV | Built specifically for Indian multilingual speech (`hi-IN,en-IN`, transliterated Hinglish) with crisp natural Hindi-English voice playback and automatic Web Speech / text fallback. |
+| **Hand-Sign Recognition** | **`@mediapipe/tasks-vision@1.5.0`** | Runs gesture recognition strictly on-device in WebAssembly—no video frames are ever uploaded or stored. |
+| **Data Visualization** | **Recharts** | Responsive, accessible SVG area charts for the real 7-day focus & calm rhythm in `/insights`. |
+| **Quality & Testing** | **Vitest** + **Testing Library** + **ESLint / Prettier** | Fast unit & component testing (9 files, 54 tests) covering persistence, overload scoring, safety routing, Hinglish parsing, voice encoding, and gesture hold/cooldown logic. |
+| **Hosting & CI** | **Netlify** (primary) · **Google Cloud Run** (mirror) · **GitHub Actions** | Netlify hosts SSR + server functions with live Gemini & Gnani keys cleanly on the free tier; Cloud Run serves as a containerized Node 22 mirror; GitHub Actions automates CI on every push to `main`. |
 
 ---
 
@@ -172,10 +209,34 @@ npm run build      # Production build (Node server; use NITRO_PRESET=netlify for
 
 ---
 
-## Privacy, Safety & Honest Limitations
+## Privacy & Safety
 
 - **Local-first storage:** Tasks, focus sessions, mood check-ins, daily stats, custom commands, and settings stay in your browser (`neuroease-state-v1`). **Clear all saved data** removes them immediately.
 - **Audio & video handling:** Push-to-talk audio is sent server-side to Gnani for transcription (or your browser vendor on fallback) and is never stored by NeuroEase. Camera frames stay strictly on-device.
-- **Honest labels:** The overload score is a heuristic **estimate**, not a medical measurement. Desk lighting on `/dashboard` is a **Simulated** visual preview (no MQTT hardware attached).
-- **Rate limiting:** In-memory per warm serverless instance (not distributed).
-- **Not yet field-benchmarked:** 20-command noisy-room voice accuracy, multi-lighting gesture trials, and informal user-study comparisons have not yet been run on live participants.
+- **Crisis safety first:** Self-harm phrases in English or Hinglish trigger **Tele-MANAS `14416`** (`1800-891-4416`) / `112` deterministically before any external AI call.
+- **Server-only API keys:** `GEMINI_API_KEY` and `GNANI_API_KEY` are read exclusively inside server functions and never shipped in the client bundle.
+
+---
+
+## Limitations
+
+- **Heuristic estimate, not medical advice:** The overload score combines mood rating, open tasks, early timer stops, and break gap—it is a self-regulation aid, not a clinical measurement or diagnosis.
+- **Simulated hardware preview:** The desk light card on `/dashboard` is labeled **Simulated** (visual preview only; no MQTT or smart-bulb hardware connected).
+- **Single-browser storage:** Data is stored per browser profile with no login or cross-device cloud sync yet.
+- **In-memory rate limiting:** Server rate limits apply per warm serverless instance rather than across a shared distributed store.
+- **First-load CDN dependency for gestures:** MediaPipe WASM (`1.5.0`) and its gesture model load from CDN on first camera start; offline environments fall back gracefully to voice/buttons.
+- **Hosting tier trade-offs:** Netlify Free does not allow restricted per-scope secret flags on env vars (keys stay strictly server-side inside functions, verified clean in `dist/`). Google Cloud Run Starter Tier does not enable Secret Manager without billing upgrade, so the Cloud Run mirror runs in Quick mode.
+- **Pending field benchmarks:** Live 20-command noisy-room Hinglish voice accuracy tests, multi-lighting hand-sign trials, and small user-study comparisons (plain to-do list vs. NeuroEase) have not yet been run on real participants.
+
+---
+
+## Future Scope
+
+- **Real smart-environment integration:** Connect the simulated desk light control to physical bulbs/LEDs via MQTT, Matter, or Web Bluetooth so Calm Mode can gently warm room lighting on request.
+- **Opt-in cloud sync & accounts:** Optional authentication and encrypted cross-device sync (e.g., Firestore or Postgres) while keeping local-first guest mode as the default.
+- **Offline-first PWA & bundled gesture model:** Service worker caching + locally hosted MediaPipe `.task` assets so the full app—including hand signs—works reliably with zero internet.
+- **Expanded Indian regional languages:** Move beyond English/Hinglish to full native UI + voice support for Hindi, Tamil, Telugu, Marathi, Bengali, and Kannada using Gnani multilingual models.
+- **Distributed rate limiting & observability:** Back API limits with Redis/KV storage and add anonymized latency metrics (no user task content or audio logged).
+- **Adaptive personalization:** Let users tune overload weights and quietly learn preferred focus block lengths from their own session history (always inspectable and resettable).
+- **Calendar & task-tool import (opt-in):** Pull today's focus block or tasks from Google Calendar / GitHub Issues to reduce manual typing when overwhelmed.
+- **Real user & hardware evaluation:** Run and publish honest results from noisy-room Hinglish voice tests, multi-lighting gesture trials, and informal accessibility studies with students and desk workers.
