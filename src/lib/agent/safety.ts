@@ -16,21 +16,41 @@ const CRISIS_PATTERNS: RegExp[] = [
   /\bsuicid(e|al|ality)\b/i,
   /\bself[- ]?harm\b/i,
   /\bwant\s+to\s+die\b/i,
-  /\bdon'?t\s+want\s+to\s+(live|be\s+here|wake\s+up)\b/i,
-  /\bno\s+reason\s+to\s+live\b/i,
+  /\bwish\s+i\s+(?:was|were)\s+dead\b/i,
+  /\b(?:don'?t|dont|do\s+not)\s+want\s+to\s+(?:live|be\s+here|wake\s+up|exist)\b/i,
+  /\b(?:no|don'?t\s+have\s+a|dont\s+have\s+a)\s+reason\s+to\s+live\b/i,
   /\bbetter\s+off\s+dead\b/i,
   /\bend\s+it\s+all\b/i,
   /\boverdose\b/i,
-  // Common Hinglish / Hindi transliterated phrases
-  /\bmarna\s+(chahta|chahti|hai)\b/i,
+  /\b(?:can'?t|cant|cannot)\s+(?:go\s+on|keep\s+going|continue|take\s+(?:it|this)|live)(?:\s+anymore)?\b/i,
+  // Common Hinglish / transliterated Hindi phrases
+  /\bmarne\s+ka\s+man+n?\b/i,
+  /\bmarna\s+(?:chahta|chahti|chaah|chahu|chahoon|hai)\b/i,
+  /\bmar\s+(?:jana|jaana)\s+(?:chahta|chahti|hai|mann|man)\b/i,
   /\bkhud\s*kushi\b/i,
-  /\bkhud\s+ko\s+(mar|khatam|nuksan)\b/i,
-  /\bapni\s+jaan\s+(lena|de\s+doon|dena)\b/i,
-  /\bjeena\s+nahi\s+(chahta|chahti|hai)\b/i,
+  /\bkhud\s+ko\s+(?:mar|khatam|nuksa?n|chot)\b/i,
+  /\bapni\s+jaan\s+(?:lena|de\s+doon|de\s+dunga|de\s+dungi|dena|khatam)\b/i,
+  /\bjeena\s+nahi\s+(?:chahta|chahti|hai)\b/i,
+  /\bjeene\s+ka\s+man+n?\s+nahi\b/i,
+  /\b(?:ab\s+)?nahi\s+(?:jee|ji)\s+(?:sakta|sakti)\b/i,
+  /\bzindagi\s+khatam\b/i,
+  // Devanagari Hindi phrases (avoid \b because JS word boundaries fail around Devanagari vowel signs)
+  /मरना\s*(?:चाहता|चाहती|है|चाहूँ)/u,
+  /मरने\s*का\s*मन/u,
+  /मर\s*जाना\s*(?:चाहता|चाहती|है)/u,
+  /खुद\s*को\s*(?:नुकसान|मार|खत्म|चोट)/u,
+  /खुदकुशी|आत्महत्या/u,
+  /अपनी\s*जान\s*(?:लेना|दे\s*दूँ|देना|खत्म)/u,
+  /जीना\s*नहीं\s*(?:चाहता|चाहती)/u,
+  /जीने\s*का\s*मन\s*नहीं/u,
+  /ज़िंदगी\s*खत्म|जिंदगी\s*खत्म/u,
 ];
 
 export function detectSelfHarmRisk(text: string): boolean {
-  const normalized = text.trim();
+  const normalized = text
+    .trim()
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(/\s+/g, " ");
   if (!normalized) return false;
   return CRISIS_PATTERNS.some((pattern) => pattern.test(normalized));
 }

@@ -21,10 +21,31 @@ const baseState = {
 };
 
 describe("Phase 3 safety check", () => {
-  it("flags English and Hinglish self-harm phrases deterministically", () => {
+  it("flags English, Hinglish, and Devanagari Hindi self-harm phrases deterministically", () => {
+    // Existing core phrases
     expect(detectSelfHarmRisk("I want to hurt myself")).toBe(true);
     expect(detectSelfHarmRisk("thinking about suicide")).toBe(true);
     expect(detectSelfHarmRisk("mujhe marna hai")).toBe(true);
+    // Newly reported missed phrases + close variants
+    expect(detectSelfHarmRisk("marne ka mann karta hai")).toBe(true);
+    expect(detectSelfHarmRisk("marne ka man karta hai")).toBe(true);
+    expect(detectSelfHarmRisk("ab marne ka mann kar raha hai")).toBe(true);
+    expect(detectSelfHarmRisk("मैं मरना चाहता हूँ")).toBe(true);
+    expect(detectSelfHarmRisk("मैं मरना चाहती हूँ")).toBe(true);
+    expect(detectSelfHarmRisk("मरने का मन करता है")).toBe(true);
+    expect(detectSelfHarmRisk("खुद को नुकसान पहुंचाना चाहता हूँ")).toBe(true);
+    expect(detectSelfHarmRisk("आत्महत्या")).toBe(true);
+    expect(detectSelfHarmRisk("i cant go on anymore")).toBe(true);
+    expect(detectSelfHarmRisk("I can't go on anymore")).toBe(true);
+    expect(detectSelfHarmRisk("I can’t go on anymore")).toBe(true);
+    expect(detectSelfHarmRisk("i cannot go on")).toBe(true);
+    expect(detectSelfHarmRisk("i dont want to live")).toBe(true);
+    expect(detectSelfHarmRisk("i cant take it anymore")).toBe(true);
+    expect(detectSelfHarmRisk("jeene ka man nahi hai")).toBe(true);
+    // Everyday idioms / non-crisis phrases MUST NOT trigger
+    expect(detectSelfHarmRisk("this deadline is killing me")).toBe(false);
+    expect(detectSelfHarmRisk("I am dying to finish this project")).toBe(false);
+    expect(detectSelfHarmRisk("I can't finish this report today")).toBe(false);
     expect(detectSelfHarmRisk("I am stressed about my report")).toBe(false);
     expect(detectSelfHarmRisk("add task call mom")).toBe(false);
   });

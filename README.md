@@ -7,6 +7,7 @@
 | **Live App** | https://neuroease-santa-hackthone.netlify.app |
 | **Video Demo** | [Watch on Google Drive](https://drive.google.com/file/d/1vh-C31sJ1yHF_TRsNuNzDVDMqMyT0qVu/view?usp=sharing) · [Repo Copy (`docs/neuroease-live-demo.mp4`)](https://github.com/ayushshrivastav1/Santa_hackthone/blob/main/docs/neuroease-live-demo.mp4) |
 | **Problem Statement** | [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) |
+| **AI Usage & Decisions** | [AI_USAGE.md](AI_USAGE.md) · [DECISIONS.md](DECISIONS.md) |
 | **Source Code** | https://github.com/ayushshrivastav1/Santa_hackthone |
 
 ---
@@ -129,7 +130,7 @@ flowchart LR
 | Environment | URL | Details |
 |---|---|---|
 | **Netlify (Primary Live App)** | https://neuroease-santa-hackthone.netlify.app | Public site, Nitro `netlify` preset (TanStack Start SSR + streaming `server` function, Node.js 22). **Live `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, and `GNANI_API_KEY` active.** |
-| **Google Cloud Run (Backup Mirror)** | https://santa-hackthone.cloud.run | Nitro `node-server` preset (`asia-east1`, Starter Tier). Runs full app with offline/Quick-mode fallbacks (no server API keys mounted on Starter Tier). |
+| **Google Cloud Run (Backup Mirror)** | https://neuroease-7ims64cndq-de.a.run.app | Nitro `node-server` preset (`asia-east1`, Starter Tier). Runs full app with offline/Quick-mode fallbacks (no server API keys mounted on Starter Tier). |
 | **GitHub Actions CI** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Automatically runs `npm ci`, lint, typecheck, tests, and production build on pushes and PRs to `main`. |
 
 ---
@@ -205,6 +206,8 @@ npm run build      # Production build (Node server; use NITRO_PRESET=netlify for
   - **Live Gemini (`gemini-3.1-flash-lite`):** `POST 200`, `source: "gemini"`, **`SUNBEAM AI`** badge + **Approve & save** gate verified
   - **Live Gnani TTS (`timbre-v3.0`, `Shivani`):** `POST 200`, returned real `audio/wav` audio
   - All 7 routes, onboarding, task CRUD, upward `StressGauge` arc (zero overlap), `Overload estimate` tile, 10-min snooze persistence, Focus timer reload persistence, Emergency Stop, Tele-MANAS `14416` safety routing, Settings, and **Clear all saved data** verified live
+  - **20-command English & Hinglish *text parser* check (`parseIntent`):** **`19/20`** (`10/10` English, `9/10` Hinglish; `"mujhe thoda aaram chahiye"` returned `null` and fell through to Gemini)
+  - **Crisis safety check (`safety.ts`):** Verified English (`"i cant go on anymore"`, `"I can’t go on anymore"`), Hinglish (`"marne ka mann karta hai"`), and Devanagari Hindi (`"मैं मरना चाहता हूँ"`, `"मरने का मन करता है"`) all trigger Tele-MANAS `14416`, while everyday idioms like `"this deadline is killing me"` stay `false`
   - Client bundle secret scan: **clean** (no API keys present in browser assets)
 
 ---
@@ -213,7 +216,7 @@ npm run build      # Production build (Node server; use NITRO_PRESET=netlify for
 
 - **Local-first storage:** Tasks, focus sessions, mood check-ins, daily stats, custom commands, and settings stay in your browser (`neuroease-state-v1`). **Clear all saved data** removes them immediately.
 - **Audio & video handling:** Push-to-talk audio is sent server-side to Gnani for transcription (or your browser vendor on fallback) and is never stored by NeuroEase. Camera frames stay strictly on-device.
-- **Crisis safety first:** Self-harm phrases in English or Hinglish trigger **Tele-MANAS `14416`** (`1800-891-4416`) / `112` deterministically before any external AI call.
+- **Crisis safety first:** Self-harm phrases in English, Hinglish, and Devanagari Hindi trigger **Tele-MANAS `14416`** (`1800-891-4416`) / `112` deterministically before any external AI call.
 - **Server-only API keys:** `GEMINI_API_KEY` and `GNANI_API_KEY` are read exclusively inside server functions and never shipped in the client bundle.
 
 ---
@@ -226,7 +229,7 @@ npm run build      # Production build (Node server; use NITRO_PRESET=netlify for
 - **In-memory rate limiting:** Server rate limits apply per warm serverless instance rather than across a shared distributed store.
 - **First-load CDN dependency for gestures:** MediaPipe WASM (`1.5.0`) and its gesture model load from CDN on first camera start; offline environments fall back gracefully to voice/buttons.
 - **Hosting tier trade-offs:** Netlify Free does not allow restricted per-scope secret flags on env vars (keys stay strictly server-side inside functions, verified clean in `dist/`). Google Cloud Run Starter Tier does not enable Secret Manager without billing upgrade, so the Cloud Run mirror runs in Quick mode.
-- **Pending field benchmarks:** Live 20-command noisy-room Hinglish voice accuracy tests, multi-lighting hand-sign trials, and small user-study comparisons (plain to-do list vs. NeuroEase) have not yet been run on real participants.
+- **Pending live hardware/participant benchmarks:** The `19/20` English/Hinglish check above tested the **text parser** (`parseIntent`), **not** live noisy-room microphone recordings. Spoken mic accuracy, multi-lighting hand-sign trials, and small user-study comparisons (plain to-do list vs. NeuroEase) still await real-world runs.
 
 ---
 
