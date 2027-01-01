@@ -198,7 +198,7 @@ export function HelpCompanion() {
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed bottom-4 right-4 z-40 size-16 rounded-full border-4 border-background bg-sunshine p-1 text-foreground shadow-lg hover:bg-sunshine/90 sm:bottom-6 sm:right-6 ${settings.reducedMotion ? "" : "mascot-pop"}`}
+        className={`fixed bottom-16 right-4 z-40 size-16 rounded-full border-4 border-background bg-sunshine p-1 text-foreground shadow-lg hover:bg-sunshine/90 sm:bottom-16 sm:right-6 ${settings.reducedMotion ? "" : "mascot-pop"}`}
         aria-label="Open Sunbeam, the NeuroEase help assistant"
         title="Open Sunbeam, the NeuroEase help assistant"
       >
